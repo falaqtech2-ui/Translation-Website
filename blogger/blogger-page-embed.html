@@ -1,10 +1,6 @@
 <!-- =========================================================================
-     TranslatAR Studio — كود التضمين داخل صفحة ثابتة في مدونتك الحالية على بلوجر
-     =========================================================================
-     طريقة التركيب السريعة:
-     1) ارفع مجلد (blogger-dist) على مستودع عام في GitHub.
-     2) استبدل YOUR_GITHUB_USER و YOUR_REPO بالأسفل باسم حسابك واسم المستودع.
-     3) من لوحة بلوجر -> الصفحات -> صفحة جديدة -> بدّل إلى (عرض HTML) -> الصق هذا الكود وانشر!
+     TranslatAR Studio — كود الصفحة الثابتة لمدونتك على بلوجر
+     مستودع GitHub: https://github.com/falaqtech2-ui/Translation-Website (الفرع: master)
      ========================================================================= -->
 
 <!-- خطوط عربية وعصرية للاستوديو والترجمة -->
@@ -15,10 +11,10 @@
   rel="stylesheet"
 />
 
-<!-- ملف تنسيقات الاستوديو (استبدل YOUR_GITHUB_USER/YOUR_REPO برابط مستودعك على GitHub) -->
+<!-- ملف تنسيقات الاستوديو -->
 <link
   rel="stylesheet"
-  href="https://cdn.jsdelivr.net/gh/YOUR_GITHUB_USER/YOUR_REPO@main/blogger-dist/translatar-blogger.css"
+  href="https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@master/blogger-dist/translatar-blogger.min.css"
 />
 
 <style>
@@ -33,7 +29,7 @@
     width: 100% !important;
   }
 
-  /* إخفاء الشريط الجانبي في هذه الصفحة فقط لإعطاء الاستوديو مساحة عرض مريحة (اختياري) */
+  /* إخفاء الشريط الجانبي في هذه الصفحة فقط لإعطاء الاستوديو مساحة عرض مريحة */
   #sidebar-wrapper,
   .sidebar-container,
   aside.sidebar {
@@ -56,7 +52,6 @@
     font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
   }
 
-  /* شاشة تحميل خفيفة تظهر لثانية واحدة ريثما يكتمل تحميل ملف الاستوديو */
   .translatar-boot-loader {
     display: flex;
     flex-direction: column;
@@ -74,7 +69,7 @@
 
 <div id="translatar-blogger-shell" dir="rtl">
   <div id="translatar-studio-root">
-    <div class="translatar-boot-loader">
+    <div class="translatar-boot-loader" id="translatar-boot-status">
       <div style="font-size: 1.25rem; font-weight: 800;">جاري تشغيل TranslatAR Studio...</div>
       <div style="font-size: 0.9rem; opacity: 0.8;">استوديو ترجمة ودبلجة الفيديوهات بالذكاء الاصطناعي</div>
     </div>
@@ -82,12 +77,9 @@
 </div>
 
 <script>
-  // تفعيل الوضع المستقل لبلوجر (100% داخل المتصفح بدون خادم خلفي)
   window.__TRANSLATAR_BLOGGER__ = true;
-  // رابط الصفحة الرئيسية لمدونتك الحالية (للعودة للمدونة عند الحاجة)
   window.__TRANSLATAR_BLOGGER_BLOG_URL__ = window.location.origin;
 
-  // تفعيل الثيم المحفوظ (داكن/فاتح) قبل تحميل الاستوديو
   (function () {
     try {
       var saved = localStorage.getItem('translatar_theme');
@@ -101,10 +93,20 @@
       document.documentElement.classList.add('dark');
     }
   })();
+
+  window.__translatarScriptError = function () {
+    var el = document.getElementById('translatar-boot-status');
+    if (el) {
+      el.innerHTML =
+        '<div style="font-size:1.1rem;font-weight:800;color:#ffb4a2;">تعذر تحميل ملف التشغيل من GitHub</div>' +
+        '<div style="font-size:0.85rem;opacity:0.85;">تأكد من دفع آخر تحديث لمجلد blogger-dist على فرع master ومن أن المستودع عام (Public).</div>';
+    }
+  };
 </script>
 
-<!-- ملف تشغيل الاستوديو (استبدل YOUR_GITHUB_USER/YOUR_REPO برابط مستودعك على GitHub) -->
+<!-- ملف تشغيل الاستوديو (صيغة IIFE متوافقة 100% مع محرر بلوجر) -->
 <script
-  type="module"
-  src="https://cdn.jsdelivr.net/gh/YOUR_GITHUB_USER/YOUR_REPO@main/blogger-dist/translatar-blogger.js"
+  defer
+  src="https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@master/blogger-dist/translatar-blogger.min.js"
+  onerror="window.__translatarScriptError()"
 ></script>

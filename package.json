@@ -7,7 +7,7 @@
     "dev": "tsx server.ts",
     "start": "node server.ts",
     "build": "vite build",
-    "build:blogger": "vite build --config vite.blogger.config.ts",
+    "build:blogger": "NODE_ENV=production vite build --config vite.blogger.config.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
