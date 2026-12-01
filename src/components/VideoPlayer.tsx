@@ -803,6 +803,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
     const maxDur = video.duration || durationRef.current || duration || 14400;
     const clamped = Math.max(0, Math.min(maxDur, newTime));
     video.currentTime = clamped;
+    setLocalTime(clamped);
     onTimeUpdate(clamped);
     triggerShowControls(1000);
   };
@@ -2297,20 +2298,21 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               : 'opacity-0 translate-y-2 pointer-events-none'
         }`}
       >
-        {/* Timeline Slider with Lookahead Chunk Indicators */}
-        <div className="relative mb-3 group/timeline">
+        {/* Timeline Slider with Lookahead Chunk Indicators (LTR: Left-to-Right) */}
+        <div className="relative mb-3 group/timeline" dir="ltr">
           <input
             type="range"
+            dir="ltr"
             min="0"
             max={duration || 100}
             step="0.05"
-            value={currentTime}
+            value={localTime}
             onChange={(e) => handleSeek(Number(e.target.value))}
             className="w-full h-1.5 bg-slate-700/80 hover:h-2.5 rounded-lg appearance-none cursor-pointer accent-blue-500 transition-all"
           />
 
           {/* Subtitle segment ticks on timeline (capped to max 250 visible ticks for ultra-smooth 60fps rendering) */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 pointer-events-none flex overflow-hidden">
+          <div className="absolute top-0 left-0 right-0 h-1.5 pointer-events-none flex overflow-hidden" dir="ltr">
             {duration > 0 && segments.slice(0, 250).map((seg, idx) => {
               const leftPercent = (seg.start / duration) * 100;
               const widthPercent = Math.max(0.3, ((seg.end - seg.start) / duration) * 100);
@@ -2327,7 +2329,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           {/* Range Selection Bar (Only in Segment Mode) */}
           {transcriptionMode === 'segment' && duration > 0 && (
             <div className="mt-2.5 px-1 pb-1 animate-in slide-in-from-top-1 duration-200">
-              <div className="flex items-center justify-between text-[9px] font-bold text-amber-400 mb-1.5 uppercase tracking-wider">
+              <div className="flex items-center justify-between text-[9px] font-bold text-amber-400 mb-1.5 uppercase tracking-wider" dir="rtl">
                 <div className="flex items-center gap-1">
                   <Scissors className="w-2.5 h-2.5" />
                   <span>تحديد نطاق الترجمة (يدعم حتى 4 ساعات)</span>
@@ -2503,8 +2505,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           )}
         </div>
 
-        {/* Buttons Row */}
-        <div className="flex items-center justify-between gap-3 text-white text-xs">
+        {/* Buttons Row (LTR: Standard media player controls direction) */}
+        <div className="flex items-center justify-between gap-3 text-white text-xs" dir="ltr">
           {/* Left Controls */}
           <div className="flex items-center gap-2 sm:gap-3">
             <button
@@ -2562,6 +2564,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </button>
               <input
                 type="range"
+                dir="ltr"
                 min="0"
                 max="1"
                 step="0.05"
@@ -2584,6 +2587,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 <span className="text-[10px] font-bold text-purple-300 hidden sm:inline">الدبلجة:</span>
                 <input
                   type="range"
+                  dir="ltr"
                   min="0"
                   max="1"
                   step="0.05"
@@ -3095,6 +3099,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </div>
               <input
                 type="range"
+                dir="ltr"
                 min="0"
                 max="1"
                 step="0.05"
@@ -3124,6 +3129,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
               </div>
               <input
                 type="range"
+                dir="ltr"
                 min="0"
                 max="1"
                 step="0.05"
