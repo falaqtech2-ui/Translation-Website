@@ -1,0 +1,525 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Publicly readable site configuration controlled strictly by the site owner via the hidden /admin panel (AdSense IDs, official social links, and visitor feature visibility).",
+      "type": "object",
+      "properties": {
+        "adsEnabled": {
+          "type": "boolean",
+          "description": "Whether AdSense ad placements are active for visitors."
+        },
+        "adsTestMode": {
+          "type": "boolean",
+          "description": "Whether AdSense units emit data-adtest=on for safe preview testing."
+        },
+        "adsenseClientId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^(|ca-pub-[0-9]{10,20})$",
+          "description": "Google AdSense Publisher ID (e.g. ca-pub-1234567890123456)."
+        },
+        "slotTopLeaderboard": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|[0-9]{6,16})$",
+          "description": "Google AdSense Slot ID for top leaderboard banner."
+        },
+        "slotSidebarRectangle": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|[0-9]{6,16})$",
+          "description": "Google AdSense Slot ID for sidebar rectangle unit."
+        },
+        "slotBottomBanner": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^(|[0-9]{6,16})$",
+          "description": "Google AdSense Slot ID for bottom display banner."
+        },
+        "socialFacebook": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|https?://.+)$",
+          "description": "Official Facebook page URL."
+        },
+        "socialWhatsapp": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|https?://.+)$",
+          "description": "Official WhatsApp link URL."
+        },
+        "socialTwitter": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|https?://.+)$",
+          "description": "Official Twitter/X profile URL."
+        },
+        "socialYoutube": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|https?://.+)$",
+          "description": "Official YouTube channel URL."
+        },
+        "socialTelegram": {
+          "type": "string",
+          "maxLength": 250,
+          "pattern": "^(|https?://.+)$",
+          "description": "Official Telegram channel URL."
+        },
+        "showDesktopTabToVisitors": {
+          "type": "boolean",
+          "description": "Controls whether regular visitors see the Desktop Code Hub tab."
+        },
+        "showApiKeyControlsToVisitors": {
+          "type": "boolean",
+          "description": "Controls whether regular visitors see API key management buttons and engine key status bar."
+        },
+        "visitorApiKeyMode": {
+          "type": "string",
+          "enum": ["required", "trial_30s", "open"],
+          "description": "Controls how non-owner visitors supply Gemini API keys: required immediately, 30s welcome trial then required, or open using server key."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last owner update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified owner who last updated the settings."
+        }
+      },
+      "required": [
+        "adsEnabled",
+        "adsTestMode",
+        "adsenseClientId",
+        "slotTopLeaderboard",
+        "slotSidebarRectangle",
+        "slotBottomBanner",
+        "socialFacebook",
+        "socialWhatsapp",
+        "socialTwitter",
+        "socialYoutube",
+        "socialTelegram",
+        "showDesktopTabToVisitors",
+        "showApiKeyControlsToVisitors",
+        "visitorApiKeyMode",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor message submitted through the Contact Us form. Contains PII (email) and is strictly readable only by the verified site owner.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Sender full name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Sender email address (PII)."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Inquiry subject."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Inquiry body text."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["unread", "read", "archived"],
+          "description": "Moderation state managed exclusively by the owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "subject",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Public user comment or nested reply stored in Firestore without PII. Supports multi-level threaded replies, likes, optional 1-5 star ratings, owner pinning, and secure deletion.",
+      "type": "object",
+      "properties": {
+        "parentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Empty string for top-level comments, or the target parent comment/reply ID for nested replies."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Public display name of the commenter."
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Firebase Auth UID if posted while signed in, or empty string for guest visitors."
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["teal", "sky", "cobalt", "indigo", "magenta", "orange", "emerald"],
+          "description": "Logo-palette color key for the commenter avatar."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1500,
+          "description": "Comment or reply body text."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Optional integer star rating from 0 (unrated/reply) to 5."
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Non-negative integer count of likes."
+        },
+        "isOwner": {
+          "type": "boolean",
+          "description": "True only when authored by the verified site owner."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether the comment is pinned to the top by the verified site owner."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "deleted"],
+          "description": "Lifecycle status; deleted is terminal for non-owners."
+        },
+        "deleteProof": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Empty on creation; stores the verified (and atomically rotated on edit) proof matched against /commentSecrets/{commentId} to authorize guest self-edit and self-delete."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "parentId",
+        "authorName",
+        "authorUid",
+        "avatarColor",
+        "content",
+        "rating",
+        "likesCount",
+        "isOwner",
+        "isPinned",
+        "status",
+        "deleteProof",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommentSecret": {
+      "title": "CommentSecret",
+      "description": "Write-once, strictly unreadable ownership token created atomically alongside a guest comment so only the original browser can soft-delete its own guest comment.",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Cryptographically random secret token."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "token",
+        "createdAt"
+      ]
+    },
+    "UserProject": {
+      "title": "UserProject",
+      "description": "Optional cloud-synced translation project stored strictly privately under the signed-in user's UID so visitors who opt in can restore translations across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning user."
+        },
+        "localId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Original IndexedDB project storage key."
+        },
+        "videoName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Display title or filename of the translated video."
+        },
+        "videoFileSize": {
+          "type": "number",
+          "description": "Original video file byte size (0 if URL/sample)."
+        },
+        "videoDuration": {
+          "type": "number",
+          "description": "Video duration in seconds (0..86400)."
+        },
+        "transcriptionMode": {
+          "type": "string",
+          "enum": ["full", "segment", "live"],
+          "description": "Active translation workflow mode."
+        },
+        "sourceLanguage": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Source language code."
+        },
+        "customSourceLanguage": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Custom source language label."
+        },
+        "targetLanguage": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Target language code."
+        },
+        "customTargetLanguage": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Custom target language label."
+        },
+        "targetDialect": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Selected Arabic dialect key."
+        },
+        "segments": {
+          "type": "array",
+          "description": "Bounded array (max 2500) of translated subtitle segments."
+        },
+        "segmentsCount": {
+          "type": "number",
+          "description": "Exact count of segments matching segments.length."
+        },
+        "lastUpdatedMs": {
+          "type": "number",
+          "description": "Client epoch millisecond timestamp for conflict-free cross-device sync."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "videoName",
+        "videoFileSize",
+        "videoDuration",
+        "transcriptionMode",
+        "sourceLanguage",
+        "customSourceLanguage",
+        "targetLanguage",
+        "customTargetLanguage",
+        "targetDialect",
+        "segments",
+        "segmentsCount",
+        "lastUpdatedMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Structured step-by-step tutorial lesson authored or customized by the verified site owner for the educational blog.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe kebab-case slug matching document ID."
+        },
+        "order": {
+          "type": "number",
+          "description": "Sequential lesson number (1..999)."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Clear Arabic tutorial lesson title."
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Concise meta description and card summary."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "البدء والأساسيات",
+            "التحكم والمشغل",
+            "التحرير والجودة",
+            "الدبلجة والتصدير والحفظ"
+          ],
+          "description": "Lesson topic category."
+        },
+        "readingMinutes": {
+          "type": "number",
+          "description": "Estimated reading time in minutes (1..120)."
+        },
+        "updatedAtLabel": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Human-readable review month/year label."
+        },
+        "whereToFind": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Exact location of the covered UI inside the Studio."
+        },
+        "heroSummary": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Introductory overview paragraph for the lesson header."
+        },
+        "whatYouWillLearn": {
+          "type": "array",
+          "description": "Bounded list (max 10) of concrete learning takeaways."
+        },
+        "sections": {
+          "type": "array",
+          "description": "Bounded array (max 20) of structured step-by-step tutorial sections."
+        },
+        "troubleshooting": {
+          "type": "array",
+          "description": "Bounded array (max 15) of FAQ and troubleshooting pairs."
+        },
+        "studioTargetTab": {
+          "type": "string",
+          "enum": ["player", "dialect", "style", "gemini", "dubbing", "database"],
+          "description": "Target Studio view/modal for the Practice in Studio button."
+        },
+        "studioActionLabel": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Action label on the Practice in Studio button."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["published", "draft"],
+          "description": "Publication visibility status."
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified owner who created this lesson."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last edit."
+        }
+      },
+      "required": [
+        "slug",
+        "order",
+        "title",
+        "excerpt",
+        "category",
+        "readingMinutes",
+        "updatedAtLabel",
+        "whereToFind",
+        "heroSummary",
+        "whatYouWillLearn",
+        "sections",
+        "troubleshooting",
+        "studioTargetTab",
+        "studioActionLabel",
+        "status",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Singleton public site configuration document at /siteSettings/public. Readable by visitors (get only), writable strictly by verified owner."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Visitor contact form submissions. Public create with strict validation; get, list, status update, and delete strictly restricted to verified owner."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Public comments and 1-level threaded replies. Published items are publicly readable; creation, likes (+/-1), author edits, guest self-delete via secret proof, and owner moderation/delete are strictly governed by rules."
+    },
+    "/commentSecrets/{commentId}": {
+      "schema": { "$ref": "#/entities/CommentSecret" },
+      "description": "Private unreadable guest ownership tokens (allow read: if false) created atomically with guest comments and atomically rotated on each verified guest edit to authorize guest self-edit and self-deletion without exposing active tokens."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/UserProject" },
+      "description": "Private cloud backup of translated subtitle projects for visitors who optionally choose to sign in with Google for cross-device sync."
+    },
+    "/blogPosts/{slug}": {
+      "schema": { "$ref": "#/entities/BlogPost" },
+      "description": "Educational tutorial blog posts managed by the verified owner. Published posts are publicly readable; drafts and all write operations are strictly restricted to the verified owner."
+    }
+  }
+}

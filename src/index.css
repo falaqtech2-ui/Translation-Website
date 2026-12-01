@@ -1,0 +1,313 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-ui: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', 'Cairo', system-ui, sans-serif;
+    --font-display: 'Plus Jakarta Sans', 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Extracted Logo Palette Tokens */
+    --brand-teal: #0D4A52;
+    --brand-teal-hover: #08343A;
+    --brand-orange: #EB8900;
+    --brand-orange-hover: #C97200;
+    --brand-sky: #0086C9;
+    --brand-sky-hover: #006BA1;
+    --brand-cobalt: #005CB9;
+    --brand-cobalt-hover: #004691;
+    --brand-indigo: #2D2A7D;
+    --brand-indigo-hover: #201D60;
+    --brand-magenta: #D80066;
+    --brand-magenta-hover: #B00053;
+    --brand-emerald: #0E9435;
+    --brand-emerald-hover: #0A762A;
+    --brand-lime: #56A91D;
+
+    /* Light Mode Colored Surfaces */
+    --surface-canvas: #DDEEEF;
+    --surface-card: #F2FAFB;
+    --surface-tinted: #D2EBEF;
+    --surface-border: #9CC8CF;
+  }
+
+  .dark {
+    color-scheme: dark;
+    /* Dark Mode Colored Surfaces */
+    --surface-canvas: #041518;
+    --surface-card: #092328;
+    --surface-tinted: #0E3138;
+    --surface-border: #1C5560;
+  }
+
+  html {
+    font-family: var(--font-ui);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #009CE6;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     High-Contrast Logo Palette Buttons with Smooth Hover Lift, Glow & Sheen
+     ========================================================================== */
+  .btn-fx {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    transition:
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 180ms ease,
+      border-color 180ms ease,
+      color 180ms ease;
+  }
+
+  .btn-fx::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.28) 50%,
+      transparent 80%
+    );
+    transform: translateX(130%);
+    transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .btn-fx:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+
+  .btn-fx:not(:disabled):hover::after {
+    transform: translateX(-130%);
+  }
+
+  .btn-fx:not(:disabled):active {
+    transform: translateY(0) scale(0.97);
+  }
+
+  /* 1. Deep Petrol Teal (Primary Anchor) */
+  .btn-teal {
+    background-color: #0D4A52;
+    color: #FFFFFF;
+    border: 1px solid #08343A;
+    box-shadow: 0 2px 6px rgba(13, 74, 82, 0.22);
+  }
+  .btn-teal:not(:disabled):hover {
+    background-color: #08343A;
+    border-color: #009CE6;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(13, 74, 82, 0.55);
+  }
+  .dark .btn-teal {
+    background-color: #105C66;
+    border-color: #21818E;
+    color: #FFFFFF;
+  }
+  .dark .btn-teal:not(:disabled):hover {
+    background-color: #167683;
+    border-color: #38C6F4;
+    box-shadow: 0 8px 22px -4px rgba(0, 156, 230, 0.45);
+  }
+
+  /* 2. Vibrant Amber Orange */
+  .btn-orange {
+    background-color: #C96E00;
+    color: #FFFFFF;
+    border: 1px solid #A85B00;
+    box-shadow: 0 2px 6px rgba(201, 110, 0, 0.25);
+  }
+  .btn-orange:not(:disabled):hover {
+    background-color: #EB8900;
+    border-color: #FFB340;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(235, 137, 0, 0.55);
+  }
+
+  /* 3. Azure Sky Blue */
+  .btn-sky {
+    background-color: #0077B6;
+    color: #FFFFFF;
+    border: 1px solid #005F94;
+    box-shadow: 0 2px 6px rgba(0, 119, 182, 0.25);
+  }
+  .btn-sky:not(:disabled):hover {
+    background-color: #009CE6;
+    border-color: #5CD0FF;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(0, 156, 230, 0.55);
+  }
+
+  /* 4. Cobalt Royal Blue */
+  .btn-cobalt {
+    background-color: #005CB9;
+    color: #FFFFFF;
+    border: 1px solid #004691;
+    box-shadow: 0 2px 6px rgba(0, 92, 185, 0.25);
+  }
+  .btn-cobalt:not(:disabled):hover {
+    background-color: #0B70D4;
+    border-color: #54ADFF;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(0, 92, 185, 0.55);
+  }
+
+  /* 5. Deep Indigo Violet */
+  .btn-indigo {
+    background-color: #2D2A7D;
+    color: #FFFFFF;
+    border: 1px solid #201D60;
+    box-shadow: 0 2px 6px rgba(45, 42, 125, 0.28);
+  }
+  .btn-indigo:not(:disabled):hover {
+    background-color: #3E3AA3;
+    border-color: #8480E8;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(62, 58, 163, 0.55);
+  }
+
+  /* 6. Vibrant Magenta Rose */
+  .btn-magenta {
+    background-color: #C4005B;
+    color: #FFFFFF;
+    border: 1px solid #9E004A;
+    box-shadow: 0 2px 6px rgba(196, 0, 91, 0.25);
+  }
+  .btn-magenta:not(:disabled):hover {
+    background-color: #E0006B;
+    border-color: #FF6EB3;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(216, 0, 102, 0.52);
+  }
+
+  /* 7. Fresh Leaf Emerald */
+  .btn-emerald {
+    background-color: #0C822E;
+    color: #FFFFFF;
+    border: 1px solid #096623;
+    box-shadow: 0 2px 6px rgba(12, 130, 46, 0.25);
+  }
+  .btn-emerald:not(:disabled):hover {
+    background-color: #0E9C38;
+    border-color: #56C93A;
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px -4px rgba(14, 148, 53, 0.52);
+  }
+
+  /* 8. High-Contrast Tinted Surface Secondary Button */
+  .btn-surface {
+    background-color: #CBE7EB;
+    color: #062B31;
+    border: 1px solid #7EB6BF;
+  }
+  .btn-surface:not(:disabled):hover {
+    background-color: #0D4A52;
+    color: #FFFFFF;
+    border-color: #0D4A52;
+    box-shadow: 0 6px 16px -4px rgba(13, 74, 82, 0.4);
+  }
+  .dark .btn-surface {
+    background-color: #133E47;
+    color: #ECFAFC;
+    border: 1px solid #256875;
+  }
+  .dark .btn-surface:not(:disabled):hover {
+    background-color: #0086C9;
+    color: #FFFFFF;
+    border-color: #38C6F4;
+    box-shadow: 0 6px 16px -4px rgba(0, 156, 230, 0.45);
+  }
+
+  /* Colored Brand Containers */
+  .brand-card {
+    background-color: #F2FAFB;
+    border: 1px solid #9CC8CF;
+  }
+  .dark .brand-card {
+    background-color: #092328;
+    border: 1px solid #1C5560;
+  }
+
+  .brand-subpanel {
+    background-color: #D2EBEF;
+    border-color: #9CC8CF;
+  }
+  .dark .brand-subpanel {
+    background-color: #0E3138;
+    border-color: #1C5560;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-fx,
+  .btn-fx::after {
+    transition: none !important;
+  }
+  .btn-fx:not(:disabled):hover,
+  .btn-fx:not(:disabled):active {
+    transform: none !important;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @keyframes spin-slow {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .animate-spin-slow {
+    animation: spin-slow 3s linear infinite;
+  }
+
+  /* Refined Logo-Teal Dual-Theme Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(13, 74, 82, 0.35);
+    border-radius: 9999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(0, 134, 201, 0.7);
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(33, 129, 142, 0.55);
+  }
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(0, 156, 230, 0.85);
+  }
+}

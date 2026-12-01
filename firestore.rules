@@ -1,0 +1,724 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email == 'falaqtech2@gmail.com';
+    }
+
+    function isValidUrlOrEmpty(val) {
+      return val is string && val.size() <= 250 && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isValidAdSenseClientId(val) {
+      return val is string && val.size() <= 40 && (val == '' || val.matches('^ca-pub-[0-9]{10,20}$'));
+    }
+
+    function isValidAdSenseSlotId(val) {
+      return val is string && val.size() <= 32 && (val == '' || val.matches('^[0-9]{6,16}$'));
+    }
+
+    // Validation Blueprint 1: SiteSettings (synced verbatim with firebase-blueprint.json)
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll([
+          'adsEnabled',
+          'adsTestMode',
+          'adsenseClientId',
+          'slotTopLeaderboard',
+          'slotSidebarRectangle',
+          'slotBottomBanner',
+          'socialFacebook',
+          'socialWhatsapp',
+          'socialTwitter',
+          'socialYoutube',
+          'socialTelegram',
+          'showDesktopTabToVisitors',
+          'showApiKeyControlsToVisitors',
+          'visitorApiKeyMode',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'adsEnabled',
+          'adsTestMode',
+          'adsenseClientId',
+          'slotTopLeaderboard',
+          'slotSidebarRectangle',
+          'slotBottomBanner',
+          'socialFacebook',
+          'socialWhatsapp',
+          'socialTwitter',
+          'socialYoutube',
+          'socialTelegram',
+          'showDesktopTabToVisitors',
+          'showApiKeyControlsToVisitors',
+          'visitorApiKeyMode',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.adsEnabled is bool &&
+        data.adsTestMode is bool &&
+        isValidAdSenseClientId(data.adsenseClientId) &&
+        isValidAdSenseSlotId(data.slotTopLeaderboard) &&
+        isValidAdSenseSlotId(data.slotSidebarRectangle) &&
+        isValidAdSenseSlotId(data.slotBottomBanner) &&
+        isValidUrlOrEmpty(data.socialFacebook) &&
+        isValidUrlOrEmpty(data.socialWhatsapp) &&
+        isValidUrlOrEmpty(data.socialTwitter) &&
+        isValidUrlOrEmpty(data.socialYoutube) &&
+        isValidUrlOrEmpty(data.socialTelegram) &&
+        data.showDesktopTabToVisitors is bool &&
+        data.showApiKeyControlsToVisitors is bool &&
+        data.visitorApiKeyMode is string &&
+        data.visitorApiKeyMode.size() >= 4 &&
+        data.visitorApiKeyMode.size() <= 16 &&
+        data.visitorApiKeyMode in ['required', 'trial_30s', 'open'] &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string &&
+        data.updatedBy.size() >= 1 &&
+        data.updatedBy.size() <= 128 &&
+        data.updatedBy.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.updatedBy == request.auth.uid;
+    }
+
+    // Validation Blueprint 2: ContactMessage (synced verbatim with firebase-blueprint.json)
+    function isValidContactMessage(data) {
+      return data.keys().hasAll([
+          'name',
+          'email',
+          'subject',
+          'message',
+          'status',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'email',
+          'subject',
+          'message',
+          'status',
+          'createdAt'
+        ]) &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.subject is string &&
+        data.subject.size() >= 1 &&
+        data.subject.size() <= 200 &&
+        data.message is string &&
+        data.message.size() >= 1 &&
+        data.message.size() <= 3000 &&
+        data.status is string &&
+        data.status.size() >= 4 &&
+        data.status.size() <= 12 &&
+        data.status in ['unread', 'read', 'archived'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint 3: Comment (synced verbatim with firebase-blueprint.json)
+    function isValidComment(data) {
+      return data.keys().hasAll([
+          'parentId',
+          'authorName',
+          'authorUid',
+          'avatarColor',
+          'content',
+          'rating',
+          'likesCount',
+          'isOwner',
+          'isPinned',
+          'status',
+          'deleteProof',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'parentId',
+          'authorName',
+          'authorUid',
+          'avatarColor',
+          'content',
+          'rating',
+          'likesCount',
+          'isOwner',
+          'isPinned',
+          'status',
+          'deleteProof',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.parentId is string &&
+        data.parentId.size() <= 128 &&
+        data.parentId.matches('^(|[a-zA-Z0-9_\\-]+)$') &&
+        data.authorName is string &&
+        data.authorName.size() >= 2 &&
+        data.authorName.size() <= 60 &&
+        data.authorUid is string &&
+        data.authorUid.size() <= 128 &&
+        data.authorUid.matches('^(|[a-zA-Z0-9_\\-]+)$') &&
+        data.avatarColor is string &&
+        data.avatarColor.size() >= 3 &&
+        data.avatarColor.size() <= 12 &&
+        data.avatarColor in ['teal', 'sky', 'cobalt', 'indigo', 'magenta', 'orange', 'emerald'] &&
+        data.content is string &&
+        data.content.size() >= 2 &&
+        data.content.size() <= 1500 &&
+        data.rating is int &&
+        data.rating >= 0 &&
+        data.rating <= 5 &&
+        data.likesCount is int &&
+        data.likesCount >= 0 &&
+        data.likesCount <= 1000000 &&
+        data.isOwner is bool &&
+        data.isPinned is bool &&
+        data.status is string &&
+        data.status.size() >= 7 &&
+        data.status.size() <= 12 &&
+        data.status in ['published', 'deleted'] &&
+        data.deleteProof is string &&
+        data.deleteProof.size() <= 64 &&
+        data.deleteProof.matches('^(|[a-zA-Z0-9_\\-]+)$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint 4: CommentSecret (synced verbatim with firebase-blueprint.json)
+    function isValidCommentSecret(data) {
+      return data.keys().hasAll(['token', 'createdAt']) &&
+        data.keys().hasOnly(['token', 'createdAt']) &&
+        data.token is string &&
+        data.token.size() >= 16 &&
+        data.token.size() <= 64 &&
+        data.token.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint 5: UserProject (synced verbatim with firebase-blueprint.json)
+    function isValidUserProject(data) {
+      return data.keys().hasAll([
+          'userId',
+          'localId',
+          'videoName',
+          'videoFileSize',
+          'videoDuration',
+          'transcriptionMode',
+          'sourceLanguage',
+          'customSourceLanguage',
+          'targetLanguage',
+          'customTargetLanguage',
+          'targetDialect',
+          'segments',
+          'segmentsCount',
+          'lastUpdatedMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'localId',
+          'videoName',
+          'videoFileSize',
+          'videoDuration',
+          'transcriptionMode',
+          'sourceLanguage',
+          'customSourceLanguage',
+          'targetLanguage',
+          'customTargetLanguage',
+          'targetDialect',
+          'segments',
+          'segmentsCount',
+          'lastUpdatedMs',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        data.userId.size() >= 1 &&
+        data.userId.size() <= 128 &&
+        data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId == request.auth.uid &&
+        data.localId is string &&
+        data.localId.size() >= 1 &&
+        data.localId.size() <= 240 &&
+        data.videoName is string &&
+        data.videoName.size() >= 1 &&
+        data.videoName.size() <= 240 &&
+        data.videoFileSize is int &&
+        data.videoFileSize >= 0 &&
+        data.videoDuration is number &&
+        data.videoDuration >= 0 &&
+        data.videoDuration <= 86400 &&
+        data.transcriptionMode is string &&
+        data.transcriptionMode.size() >= 4 &&
+        data.transcriptionMode.size() <= 10 &&
+        data.transcriptionMode in ['full', 'segment', 'live'] &&
+        data.sourceLanguage is string &&
+        data.sourceLanguage.size() <= 40 &&
+        data.customSourceLanguage is string &&
+        data.customSourceLanguage.size() <= 80 &&
+        data.targetLanguage is string &&
+        data.targetLanguage.size() <= 40 &&
+        data.customTargetLanguage is string &&
+        data.customTargetLanguage.size() <= 80 &&
+        data.targetDialect is string &&
+        data.targetDialect.size() <= 40 &&
+        data.segments is list &&
+        data.segments.size() <= 2500 &&
+        (
+          data.segments.size() == 0 ||
+          (
+            data.segments[0] is map &&
+            data.segments[0].keys().hasOnly([
+              'id', 'start', 'end', 'sourceText', 'arabicText', 'sourceLang',
+              'dialect', 'confidence', 'chunkIndex', 'speakerId', 'speakerType',
+              'speakerTone', 'speakerName', 'voiceName', 'isSimultaneous', 'isHidden'
+            ]) &&
+            data.segments[0].id is string &&
+            data.segments[0].id.size() <= 128 &&
+            data.segments[0].start is number &&
+            data.segments[0].end is number &&
+            data.segments[0].sourceText is string &&
+            data.segments[0].sourceText.size() <= 2000 &&
+            data.segments[0].arabicText is string &&
+            data.segments[0].arabicText.size() <= 2000 &&
+            data.segments[0].sourceLang is string &&
+            data.segments[0].sourceLang.size() <= 40
+          )
+        ) &&
+        data.segmentsCount is int &&
+        data.segmentsCount == data.segments.size() &&
+        data.lastUpdatedMs is int &&
+        data.lastUpdatedMs >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint 6: BlogPost (synced verbatim with firebase-blueprint.json)
+    function isValidBlogPost(data) {
+      return data.keys().hasAll([
+          'slug',
+          'order',
+          'title',
+          'excerpt',
+          'category',
+          'readingMinutes',
+          'updatedAtLabel',
+          'whereToFind',
+          'heroSummary',
+          'whatYouWillLearn',
+          'sections',
+          'troubleshooting',
+          'studioTargetTab',
+          'studioActionLabel',
+          'status',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug',
+          'order',
+          'title',
+          'excerpt',
+          'category',
+          'readingMinutes',
+          'updatedAtLabel',
+          'whereToFind',
+          'heroSummary',
+          'whatYouWillLearn',
+          'sections',
+          'troubleshooting',
+          'studioTargetTab',
+          'studioActionLabel',
+          'status',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.slug is string &&
+        data.slug.size() >= 1 &&
+        data.slug.size() <= 100 &&
+        data.slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$') &&
+        data.order is int &&
+        data.order >= 1 &&
+        data.order <= 999 &&
+        data.title is string &&
+        data.title.size() >= 3 &&
+        data.title.size() <= 160 &&
+        data.excerpt is string &&
+        data.excerpt.size() >= 10 &&
+        data.excerpt.size() <= 400 &&
+        data.category is string &&
+        data.category.size() >= 4 &&
+        data.category.size() <= 40 &&
+        data.category in [
+          'البدء والأساسيات',
+          'التحكم والمشغل',
+          'التحرير والجودة',
+          'الدبلجة والتصدير والحفظ'
+        ] &&
+        data.readingMinutes is int &&
+        data.readingMinutes >= 1 &&
+        data.readingMinutes <= 120 &&
+        data.updatedAtLabel is string &&
+        data.updatedAtLabel.size() >= 2 &&
+        data.updatedAtLabel.size() <= 40 &&
+        data.whereToFind is string &&
+        data.whereToFind.size() >= 3 &&
+        data.whereToFind.size() <= 300 &&
+        data.heroSummary is string &&
+        data.heroSummary.size() >= 10 &&
+        data.heroSummary.size() <= 600 &&
+        data.whatYouWillLearn is list &&
+        data.whatYouWillLearn.size() <= 10 &&
+        (
+          data.whatYouWillLearn.size() == 0 ||
+          (data.whatYouWillLearn[0] is string && data.whatYouWillLearn[0].size() <= 300)
+        ) &&
+        data.sections is list &&
+        data.sections.size() >= 1 &&
+        data.sections.size() <= 20 &&
+        data.sections[0] is map &&
+        data.sections[0].keys().hasOnly([
+          'id', 'heading', 'whereToClick', 'paragraphs', 'steps', 'mockupId', 'table', 'tip', 'warning'
+        ]) &&
+        data.sections[0].id is string &&
+        data.sections[0].id.size() >= 1 &&
+        data.sections[0].id.size() <= 80 &&
+        data.sections[0].heading is string &&
+        data.sections[0].heading.size() >= 2 &&
+        data.sections[0].heading.size() <= 200 &&
+        data.troubleshooting is list &&
+        data.troubleshooting.size() <= 15 &&
+        (
+          data.troubleshooting.size() == 0 ||
+          (
+            data.troubleshooting[0] is map &&
+            data.troubleshooting[0].keys().hasOnly(['question', 'answer']) &&
+            data.troubleshooting[0].question is string &&
+            data.troubleshooting[0].question.size() <= 300 &&
+            data.troubleshooting[0].answer is string &&
+            data.troubleshooting[0].answer.size() <= 1500
+          )
+        ) &&
+        data.studioTargetTab is string &&
+        data.studioTargetTab.size() >= 4 &&
+        data.studioTargetTab.size() <= 16 &&
+        data.studioTargetTab in ['player', 'dialect', 'style', 'gemini', 'dubbing', 'database'] &&
+        data.studioActionLabel is string &&
+        data.studioActionLabel.size() >= 2 &&
+        data.studioActionLabel.size() <= 80 &&
+        data.status is string &&
+        data.status.size() >= 5 &&
+        data.status.size() <= 12 &&
+        data.status in ['published', 'draft'] &&
+        data.authorUid is string &&
+        data.authorUid.size() >= 1 &&
+        data.authorUid.size() <= 128 &&
+        data.authorUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.authorUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Supports multi-level nested replies while preventing orphaned replies, replying to deleted items, or self-parenting
+    function isValidReplyTarget(commentId, parentId) {
+      return parentId == '' || (
+        isValidId(parentId) &&
+        parentId != commentId &&
+        exists(/databases/$(database)/documents/comments/$(parentId)) &&
+        get(/databases/$(database)/documents/comments/$(parentId)).data.status == 'published'
+      );
+    }
+
+    // Collection 1: Public Site Settings (/siteSettings/public)
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'public';
+      allow list: if false;
+
+      allow create: if isOwnerAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidSiteSettings(incoming());
+
+      allow update: if isOwnerAdmin() &&
+        isValidId(settingId) &&
+        settingId == 'public' &&
+        isValidSiteSettings(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'adsEnabled',
+          'adsTestMode',
+          'adsenseClientId',
+          'slotTopLeaderboard',
+          'slotSidebarRectangle',
+          'slotBottomBanner',
+          'socialFacebook',
+          'socialWhatsapp',
+          'socialTwitter',
+          'socialYoutube',
+          'socialTelegram',
+          'showDesktopTabToVisitors',
+          'showApiKeyControlsToVisitors',
+          'visitorApiKeyMode',
+          'updatedAt',
+          'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Collection 2: Visitor Contact Messages (PII Isolated to Owner Only)
+    match /contactMessages/{messageId} {
+      allow get: if isOwnerAdmin() && isValidId(messageId);
+      allow list: if isOwnerAdmin() && existing().status in ['unread', 'read', 'archived'];
+
+      allow create: if isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().status == 'unread' &&
+        incoming().createdAt == request.time;
+
+      allow update: if isOwnerAdmin() &&
+        isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().name == existing().name &&
+        incoming().email == existing().email &&
+        incoming().subject == existing().subject &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isOwnerAdmin() && isValidId(messageId);
+    }
+
+    // Collection 3: Public Comments & Nested Threaded Replies (Zero PII)
+    match /comments/{commentId} {
+      allow get: if isValidId(commentId) && (existing().status == 'published' || isOwnerAdmin());
+      allow list: if existing().status == 'published' || isOwnerAdmin();
+
+      // Create: Both verified signed-in users and guest visitors can post comments & nested replies
+      allow create: if isValidId(commentId) &&
+        isValidComment(incoming()) &&
+        incoming().status == 'published' &&
+        incoming().likesCount == 0 &&
+        incoming().deleteProof == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isVerifiedUser() && incoming().authorUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().authorUid == '')
+        ) &&
+        (isOwnerAdmin() || (incoming().isOwner == false && incoming().isPinned == false)) &&
+        (incoming().parentId == '' || incoming().rating == 0) &&
+        isValidReplyTarget(commentId, incoming().parentId);
+
+      // Action-Based Update Pattern (wrapped in isValidComment + immutable origin fields + terminal state lock)
+      allow update: if isValidId(commentId) &&
+        isValidComment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().parentId == existing().parentId &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().authorName == existing().authorName &&
+        incoming().avatarColor == existing().avatarColor &&
+        incoming().rating == existing().rating &&
+        incoming().isOwner == existing().isOwner &&
+        incoming().updatedAt == request.time &&
+        (isOwnerAdmin() || existing().status == 'published') &&
+        (
+          // Action 1: Owner moderation (pin/unpin or hide/restore)
+          (isOwnerAdmin() && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isPinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )) ||
+          // Action 2: Verified author edits own published comment text
+          (isVerifiedUser() &&
+            existing().authorUid != '' &&
+            existing().authorUid == request.auth.uid &&
+            incoming().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'updatedAt'])) ||
+          // Action 3: Like / Unlike (strictly bounded +/-1 delta on published comments)
+          (existing().status == 'published' &&
+            incoming().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (
+              incoming().likesCount == existing().likesCount + 1 ||
+              (existing().likesCount > 0 && incoming().likesCount == existing().likesCount - 1)
+            )) ||
+          // Action 4: Guest self-delete verified via private unreadable /commentSecrets/{commentId} token
+          (existing().status == 'published' &&
+            existing().authorUid == '' &&
+            incoming().status == 'deleted' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'deleteProof', 'updatedAt']) &&
+            incoming().deleteProof.size() >= 16 &&
+            exists(/databases/$(database)/documents/commentSecrets/$(commentId)) &&
+            get(/databases/$(database)/documents/commentSecrets/$(commentId)).data.token == incoming().deleteProof) ||
+          // Action 5: Guest self-edit with atomic single-use capability token rotation in /commentSecrets/{commentId}
+          (existing().status == 'published' &&
+            existing().authorUid == '' &&
+            incoming().status == 'published' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'deleteProof', 'updatedAt']) &&
+            incoming().deleteProof.size() >= 16 &&
+            exists(/databases/$(database)/documents/commentSecrets/$(commentId)) &&
+            get(/databases/$(database)/documents/commentSecrets/$(commentId)).data.token == incoming().deleteProof &&
+            getAfter(/databases/$(database)/documents/commentSecrets/$(commentId)).data.token != incoming().deleteProof)
+        );
+
+      // Hard delete allowed for verified owner (moderation) or verified signed-in author
+      allow delete: if isValidId(commentId) && (
+        isOwnerAdmin() ||
+        (isVerifiedUser() && existing().authorUid != '' && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    // Collection 4: Private Guest Comment Ownership Tokens (Strictly Unreadable, Atomic Create + Atomic Rotation on Guest Edit)
+    match /commentSecrets/{commentId} {
+      allow read: if false;
+
+      // Must be created atomically in the exact same batch as a brand-new guest comment
+      allow create: if isValidId(commentId) &&
+        isValidCommentSecret(incoming()) &&
+        incoming().createdAt == request.time &&
+        !exists(/databases/$(database)/documents/comments/$(commentId)) &&
+        existsAfter(/databases/$(database)/documents/comments/$(commentId)) &&
+        getAfter(/databases/$(database)/documents/comments/$(commentId)).data.authorUid == '';
+
+      // Single-use rotation allowed ONLY atomically during a verified guest comment edit
+      allow update: if isValidId(commentId) &&
+        isValidCommentSecret(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().token != existing().token &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['token']) &&
+        exists(/databases/$(database)/documents/comments/$(commentId)) &&
+        get(/databases/$(database)/documents/comments/$(commentId)).data.status == 'published' &&
+        get(/databases/$(database)/documents/comments/$(commentId)).data.authorUid == '' &&
+        getAfter(/databases/$(database)/documents/comments/$(commentId)).data.status == 'published' &&
+        getAfter(/databases/$(database)/documents/comments/$(commentId)).data.deleteProof == existing().token &&
+        getAfter(/databases/$(database)/documents/comments/$(commentId)).data.updatedAt == request.time;
+
+      allow delete: if isOwnerAdmin() && isValidId(commentId);
+    }
+
+    // Collection 5: Private Optional Cloud-Synced User Translation Projects
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        request.auth.uid == userId &&
+        existing().userId == request.auth.uid;
+
+      allow list: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        request.auth.uid == userId &&
+        isValidUserProject(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        request.auth.uid == userId &&
+        isValidUserProject(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().localId == existing().localId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'videoName',
+          'videoFileSize',
+          'videoDuration',
+          'transcriptionMode',
+          'sourceLanguage',
+          'customSourceLanguage',
+          'targetLanguage',
+          'customTargetLanguage',
+          'targetDialect',
+          'segments',
+          'segmentsCount',
+          'lastUpdatedMs',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(projectId) &&
+        request.auth.uid == userId &&
+        existing().userId == request.auth.uid;
+    }
+
+    // Collection 6: Educational Blog Tutorial Posts (Published public read; Owner-only write)
+    match /blogPosts/{slug} {
+      allow get: if isValidId(slug) && (existing().status == 'published' || isOwnerAdmin());
+      allow list: if existing().status == 'published' || isOwnerAdmin();
+
+      allow create: if isOwnerAdmin() &&
+        isValidId(slug) &&
+        isValidBlogPost(incoming()) &&
+        incoming().slug == slug &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwnerAdmin() &&
+        isValidId(slug) &&
+        isValidBlogPost(incoming()) &&
+        incoming().slug == existing().slug &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'order',
+          'title',
+          'excerpt',
+          'category',
+          'readingMinutes',
+          'updatedAtLabel',
+          'whereToFind',
+          'heroSummary',
+          'whatYouWillLearn',
+          'sections',
+          'troubleshooting',
+          'studioTargetTab',
+          'studioActionLabel',
+          'status',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwnerAdmin() && isValidId(slug);
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Remix Remix Remix TranslatAR - AI Video Player \u0026 Arabic Whisper Studio",
+  "description": "Production-ready PyQt6 Desktop Video Player with real-time faster-whisper AI audio transcription and translation to Arabic, featuring an interactive web simulator, subtitle customizer, and code hub.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

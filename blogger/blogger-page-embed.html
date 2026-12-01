@@ -1,0 +1,110 @@
+<!-- =========================================================================
+     TranslatAR Studio — كود التضمين داخل صفحة ثابتة في مدونتك الحالية على بلوجر
+     =========================================================================
+     طريقة التركيب السريعة:
+     1) ارفع مجلد (blogger-dist) على مستودع عام في GitHub.
+     2) استبدل YOUR_GITHUB_USER و YOUR_REPO بالأسفل باسم حسابك واسم المستودع.
+     3) من لوحة بلوجر -> الصفحات -> صفحة جديدة -> بدّل إلى (عرض HTML) -> الصق هذا الكود وانشر!
+     ========================================================================= -->
+
+<!-- خطوط عربية وعصرية للاستوديو والترجمة -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+<link
+  href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+  rel="stylesheet"
+/>
+
+<!-- ملف تنسيقات الاستوديو (استبدل YOUR_GITHUB_USER/YOUR_REPO برابط مستودعك على GitHub) -->
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/gh/YOUR_GITHUB_USER/YOUR_REPO@main/blogger-dist/translatar-blogger.css"
+/>
+
+<style>
+  /* توسيع حاوية هذه الصفحة الثابتة فقط داخل مدونتك دون التأثير على باقي مقالات المدونة */
+  .post-body,
+  .post-outer,
+  .entry-content,
+  .main-inner,
+  #main,
+  .page-content {
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* إخفاء الشريط الجانبي في هذه الصفحة فقط لإعطاء الاستوديو مساحة عرض مريحة (اختياري) */
+  #sidebar-wrapper,
+  .sidebar-container,
+  aside.sidebar {
+    display: none !important;
+  }
+
+  #translatar-blogger-shell {
+    direction: rtl;
+    width: 100%;
+    min-height: 82vh;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 12px 36px rgba(4, 21, 24, 0.18);
+    margin: 0 auto;
+    isolation: isolate;
+  }
+
+  #translatar-studio-root {
+    min-height: 82vh;
+    font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+  }
+
+  /* شاشة تحميل خفيفة تظهر لثانية واحدة ريثما يكتمل تحميل ملف الاستوديو */
+  .translatar-boot-loader {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 60vh;
+    background: #041518;
+    color: #f0fafb;
+    text-align: center;
+    padding: 2rem;
+    font-family: 'Cairo', sans-serif;
+  }
+</style>
+
+<div id="translatar-blogger-shell" dir="rtl">
+  <div id="translatar-studio-root">
+    <div class="translatar-boot-loader">
+      <div style="font-size: 1.25rem; font-weight: 800;">جاري تشغيل TranslatAR Studio...</div>
+      <div style="font-size: 0.9rem; opacity: 0.8;">استوديو ترجمة ودبلجة الفيديوهات بالذكاء الاصطناعي</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // تفعيل الوضع المستقل لبلوجر (100% داخل المتصفح بدون خادم خلفي)
+  window.__TRANSLATAR_BLOGGER__ = true;
+  // رابط الصفحة الرئيسية لمدونتك الحالية (للعودة للمدونة عند الحاجة)
+  window.__TRANSLATAR_BLOGGER_BLOG_URL__ = window.location.origin;
+
+  // تفعيل الثيم المحفوظ (داكن/فاتح) قبل تحميل الاستوديو
+  (function () {
+    try {
+      var saved = localStorage.getItem('translatar_theme');
+      var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    } catch (e) {
+      document.documentElement.classList.add('dark');
+    }
+  })();
+</script>
+
+<!-- ملف تشغيل الاستوديو (استبدل YOUR_GITHUB_USER/YOUR_REPO برابط مستودعك على GitHub) -->
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/gh/YOUR_GITHUB_USER/YOUR_REPO@main/blogger-dist/translatar-blogger.js"
+></script>

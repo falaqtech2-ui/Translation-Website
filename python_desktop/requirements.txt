@@ -1,0 +1,19 @@
+# Python Desktop Video Player with Real-Time Arabic Whisper Translation & AI Voice Dubbing
+# Python 3.9+ recommended
+
+# GUI Framework
+PyQt6>=6.6.1
+
+# Video Playback Engine (Native libvlc bindings)
+python-vlc>=3.0.20123
+
+# Fast AI Transcription & Translation Engine (CTranslate2)
+faster-whisper>=1.0.3
+
+# Audio extraction, chunking & processing
+numpy>=1.24.3
+scipy>=1.11.0
+soundfile>=0.12.1
+
+# Text-To-Speech (TTS) for Arabic AI Voice Dubbing & Muting Original Audio
+pyttsx3>=2.90
