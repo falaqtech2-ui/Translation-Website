@@ -269,15 +269,15 @@
   }
 </style>
 
-<!-- 1. حاوية استوديو الترجمة والدبلجة المعزولة -->
-<div id="translatar-blogger-shell" dir="rtl">
+<!-- 1. حاوية استوديو الترجمة والدبلجة المعزولة (تفتح بوضع ملء الشاشة افتراضياً) -->
+<div id="translatar-blogger-shell" class="is-fullscreen" dir="rtl">
   <div id="translatar-blogger-topbar">
     <div class="translatar-tb-brand">
       <span class="translatar-tb-dot"></span>
       <span>TranslatAR Studio — استوديو ترجمة ودبلجة الفيديوهات</span>
     </div>
     <button type="button" id="translatar-fs-btn" aria-label="تبديل وضع ملء الشاشة">
-      ملء الشاشة
+      تصغير العرض
     </button>
   </div>
   <iframe
@@ -401,10 +401,13 @@
     var fsBtn = document.getElementById('translatar-fs-btn');
     if (!shell || !frame) return;
 
+    var CACHE_VER = 'v2-' + Math.floor(Date.now() / 3600000);
     var CSS_URL =
-      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.css';
+      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.css?v=' +
+      CACHE_VER;
     var JS_URL =
-      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.js';
+      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.js?v=' +
+      CACHE_VER;
     var FONTS_URL =
       'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
@@ -442,7 +445,21 @@
       shell.style.transform = 'translateX(' + shiftX + 'px)';
     }
 
-    fitStudioLayout();
+    function applyFullscreenState(isFs) {
+      if (isFs) {
+        shell.classList.add('is-fullscreen');
+      } else {
+        shell.classList.remove('is-fullscreen');
+      }
+      if (fsBtn) {
+        fsBtn.textContent = isFs ? 'تصغير العرض' : 'ملء الشاشة';
+      }
+      document.body.style.overflow = isFs ? 'hidden' : '';
+      fitStudioLayout();
+    }
+
+    /* تفعيل وضع ملء الشاشة افتراضياً عند فتح الصفحة */
+    applyFullscreenState(true);
     window.addEventListener('resize', fitStudioLayout);
     window.addEventListener('load', fitStudioLayout);
     setTimeout(fitStudioLayout, 300);
@@ -450,10 +467,7 @@
 
     if (fsBtn) {
       fsBtn.addEventListener('click', function () {
-        var isFs = shell.classList.toggle('is-fullscreen');
-        fsBtn.textContent = isFs ? 'تصغير العرض' : 'ملء الشاشة';
-        document.body.style.overflow = isFs ? 'hidden' : '';
-        fitStudioLayout();
+        applyFullscreenState(!shell.classList.contains('is-fullscreen'));
       });
     }
 
@@ -480,6 +494,7 @@
       'html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; background: ' +
         (savedTheme === 'dark' ? '#041518' : '#DDEEEF') +
         '; }',
+      'input[type="range"] { direction: ltr !important; }',
       '#translatar-studio-root { width: 100%; min-height: 100vh; }',
       '.translatar-boot-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 100vh; background: #041518; color: #f0fafb; text-align: center; padding: 2rem; font-family: Cairo, system-ui, sans-serif; }',
       '\x3c/style\x3e',
