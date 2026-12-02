@@ -84,6 +84,8 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setApiKeyInput('');
+    setShowSecret(false);
     setClipboardFeedback(null);
     setConfirmClearLocal(false);
     setRevealedKeyIds({});
@@ -200,6 +202,9 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
       }
 
       if (data.success && !data.isQuotaLimited) {
+        const labelToSave = keyLabelInput.trim() || undefined;
+        setApiKeyInput('');
+        setShowSecret(false);
         setValidation({
           testing: false,
           success: true,
@@ -207,7 +212,7 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
           message: data.message || 'تم التحقق من المفتاح بنجاح! جاري التشغيل...',
         });
         window.setTimeout(() => {
-          onActivateKey(normalized, keyLabelInput.trim() || undefined);
+          onActivateKey(normalized, labelToSave);
         }, 420);
         return;
       }
@@ -600,9 +605,10 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
               <div className="relative flex-1">
                 <input
                   id="visitor-gemini-key-input"
+                  name="visitor-gemini-api-key"
                   type={showSecret ? 'text' : 'password'}
                   dir="ltr"
-                  autoComplete="off"
+                  autoComplete="new-password"
                   spellCheck={false}
                   value={apiKeyInput}
                   onChange={(e) => {
@@ -684,7 +690,14 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
                 {validation.isQuotaLimited && validation.cleanedKey && !findDuplicateSavedKey(validation.cleanedKey) && (
                   <button
                     type="button"
-                    onClick={() => onActivateKey(validation.cleanedKey!, keyLabelInput.trim() || undefined)}
+                    onClick={() => {
+                      const keyToSave = validation.cleanedKey!;
+                      const labelToSave = keyLabelInput.trim() || undefined;
+                      setApiKeyInput('');
+                      setShowSecret(false);
+                      setValidation({ testing: false });
+                      onActivateKey(keyToSave, labelToSave);
+                    }}
                     className="px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer btn-fx btn-orange shrink-0"
                   >
                     حفظ المفتاح على أي حال
