@@ -324,14 +324,22 @@ function parseQuotaErrorInfo(err: any): {
   return { isQuota: true, isDaily, retryDelayMs, cooldownMs };
 }
 
+// Tracks custom AQ. API keys verified via Vertex AI Express Mode so subsequent transcription/TTS calls use vertexai: true
+const serverVertexKeySet = new Set<string>();
+function getServerKeyTag(apiKey: string): string {
+  return apiKey.slice(0, 8) + ':' + apiKey.slice(-6);
+}
+
 // Helper to initialize GoogleGenAI SDK with either custom key or server environment key
 function getAIInstance(customApiKey?: string): GoogleGenAI {
   const cleanedCustom = cleanApiKey(customApiKey);
   const keyToUse = (cleanedCustom && cleanedCustom.length > 5) 
     ? cleanedCustom 
     : cleanApiKey(process.env.GEMINI_API_KEY || '');
+  const useVertexExpress = Boolean(keyToUse && serverVertexKeySet.has(getServerKeyTag(keyToUse)));
     
   return new GoogleGenAI({
+    ...(useVertexExpress ? { vertexai: true } : {}),
     apiKey: keyToUse,
     httpOptions: {
       headers: {
@@ -2769,6 +2777,11 @@ app.post('/api/validate-key', async (req, res) => {
           ]);
           if (response) {
             verifiedModel = modelToTest;
+            if (mode.label === 'vertex-express') {
+              serverVertexKeySet.add(getServerKeyTag(keyToTest));
+            } else {
+              serverVertexKeySet.delete(getServerKeyTag(keyToTest));
+            }
             console.log(`[ValidateKey:${mode.label}] Verified successfully with: ${verifiedModel}`);
             break outerLoop;
           }

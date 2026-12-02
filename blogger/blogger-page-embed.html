@@ -401,13 +401,8 @@
     var fsBtn = document.getElementById('translatar-fs-btn');
     if (!shell || !frame) return;
 
+    var REPO_PATH = 'falaqtech2-ui/Translation-Website';
     var CACHE_VER = 'v3-' + Math.floor(Date.now() / 300000);
-    var CSS_URL =
-      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.css?v=' +
-      CACHE_VER;
-    var JS_URL =
-      'https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@main/blogger-dist/translatar-blogger.min.js?v=' +
-      CACHE_VER;
     var FONTS_URL =
       'https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
 
@@ -478,58 +473,109 @@
       if (t === 'light' || t === 'dark') savedTheme = t;
     } catch (e) {}
 
-    var frameHtml = [
-      '\x3c!DOCTYPE html\x3e',
-      '\x3chtml lang="ar" dir="rtl" class="' + (savedTheme === 'dark' ? 'dark' : '') + '"\x3e',
-      '\x3chead\x3e',
-      '\x3cmeta charset="UTF-8" /\x3e',
-      '\x3cmeta name="viewport" content="width=device-width, initial-scale=1.0" /\x3e',
-      '\x3ctitle\x3eTranslatAR Studio\x3c/title\x3e',
-      '\x3clink rel="preconnect" href="https://fonts.googleapis.com" /\x3e',
-      '\x3clink rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" /\x3e',
-      '\x3clink rel="stylesheet" href="' + FONTS_URL + '" /\x3e',
-      '\x3clink rel="stylesheet" href="' + CSS_URL + '" /\x3e',
-      '\x3cstyle\x3e',
-      'html { font-size: 16px; }',
-      'html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; background: ' +
-        (savedTheme === 'dark' ? '#041518' : '#DDEEEF') +
-        '; }',
-      'input[type="range"] { direction: ltr !important; }',
-      '#translatar-studio-root { width: 100%; min-height: 100vh; }',
-      '.translatar-boot-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 100vh; background: #041518; color: #f0fafb; text-align: center; padding: 2rem; font-family: Cairo, system-ui, sans-serif; }',
-      '\x3c/style\x3e',
-      '\x3c/head\x3e',
-      '\x3cbody\x3e',
-      '\x3cdiv id="translatar-studio-root"\x3e',
-      '  \x3cdiv class="translatar-boot-loader" id="translatar-boot-status"\x3e',
-      '    \x3cdiv style="font-size:1.25rem;font-weight:800;"\x3eجاري تشغيل TranslatAR Studio...\x3c/div\x3e',
-      '    \x3cdiv style="font-size:0.9rem;opacity:0.8;"\x3eاستوديو ترجمة ودبلجة الفيديوهات بالذكاء الاصطناعي\x3c/div\x3e',
-      '  \x3c/div\x3e',
-      '\x3c/div\x3e',
-      '\x3cscript\x3e',
-      'window.__TRANSLATAR_BLOGGER__ = true;',
-      'window.__TRANSLATAR_BLOGGER_BLOG_URL__ = ' + JSON.stringify(parentOrigin) + ';',
-      '(function(){',
-      '  var origReplace = window.history && window.history.replaceState;',
-      '  if (origReplace) {',
-      '    window.history.replaceState = function(){ try { return origReplace.apply(window.history, arguments); } catch(e) { try { window.location.hash = ""; } catch(_) {} } };',
-      '  }',
-      '})();',
-      'window.__translatarScriptError = function(){',
-      '  var el = document.getElementById("translatar-boot-status");',
-      '  if (el) { el.innerHTML = \x27\x3cdiv style="font-size:1.1rem;font-weight:800;color:#ffb4a2;"\x3eتعذر تحميل ملف التشغيل من GitHub\x3c/div\x3e\x3cdiv style="font-size:0.85rem;opacity:0.85;"\x3eتأكد من اتصال الإنترنت ومن أن المستودع عام (Public).\x3c/div\x3e\x27; }',
-      '};',
-      '\x3c/script\x3e',
-      '\x3cscript src="' + JS_URL + '" onerror="window.__translatarScriptError()"\x3e\x3c/script\x3e',
-      '\x3c/body\x3e',
-      '\x3c/html\x3e'
-    ].join('\n');
+    var mounted = false;
+    function mountStudioIframe(ref) {
+      if (mounted) return;
+      mounted = true;
 
-    var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
-    if (doc) {
-      doc.open();
-      doc.write(frameHtml);
-      doc.close();
+      var isCommitRef = /^[a-f0-9]{7,40}$/i.test(ref || '');
+      var cdnRef = isCommitRef ? ref : 'main';
+      var querySuffix = isCommitRef ? '' : '?v=' + CACHE_VER;
+      var CSS_URL =
+        'https://cdn.jsdelivr.net/gh/' +
+        REPO_PATH +
+        '@' +
+        cdnRef +
+        '/blogger-dist/translatar-blogger.min.css' +
+        querySuffix;
+      var JS_URL =
+        'https://cdn.jsdelivr.net/gh/' +
+        REPO_PATH +
+        '@' +
+        cdnRef +
+        '/blogger-dist/translatar-blogger.min.js' +
+        querySuffix;
+
+      var frameHtml = [
+        '\x3c!DOCTYPE html\x3e',
+        '\x3chtml lang="ar" dir="rtl" class="' + (savedTheme === 'dark' ? 'dark' : '') + '"\x3e',
+        '\x3chead\x3e',
+        '\x3cmeta charset="UTF-8" /\x3e',
+        '\x3cmeta name="viewport" content="width=device-width, initial-scale=1.0" /\x3e',
+        '\x3ctitle\x3eTranslatAR Studio\x3c/title\x3e',
+        '\x3clink rel="preconnect" href="https://fonts.googleapis.com" /\x3e',
+        '\x3clink rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" /\x3e',
+        '\x3clink rel="stylesheet" href="' + FONTS_URL + '" /\x3e',
+        '\x3clink rel="stylesheet" href="' + CSS_URL + '" /\x3e',
+        '\x3cstyle\x3e',
+        'html { font-size: 16px; }',
+        'html, body { margin: 0; padding: 0; width: 100%; min-height: 100%; background: ' +
+          (savedTheme === 'dark' ? '#041518' : '#DDEEEF') +
+          '; }',
+        'input[type="range"] { direction: ltr !important; }',
+        '#translatar-studio-root { width: 100%; min-height: 100vh; }',
+        '.translatar-boot-loader { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 100vh; background: #041518; color: #f0fafb; text-align: center; padding: 2rem; font-family: Cairo, system-ui, sans-serif; }',
+        '\x3c/style\x3e',
+        '\x3c/head\x3e',
+        '\x3cbody\x3e',
+        '\x3cdiv id="translatar-studio-root"\x3e',
+        '  \x3cdiv class="translatar-boot-loader" id="translatar-boot-status"\x3e',
+        '    \x3cdiv style="font-size:1.25rem;font-weight:800;"\x3eجاري تشغيل TranslatAR Studio...\x3c/div\x3e',
+        '    \x3cdiv style="font-size:0.9rem;opacity:0.8;"\x3eاستوديو ترجمة ودبلجة الفيديوهات بالذكاء الاصطناعي\x3c/div\x3e',
+        '  \x3c/div\x3e',
+        '\x3c/div\x3e',
+        '\x3cscript\x3e',
+        'window.__TRANSLATAR_BLOGGER__ = true;',
+        'window.__TRANSLATAR_BLOGGER_BLOG_URL__ = ' + JSON.stringify(parentOrigin) + ';',
+        '(function(){',
+        '  var origReplace = window.history && window.history.replaceState;',
+        '  if (origReplace) {',
+        '    window.history.replaceState = function(){ try { return origReplace.apply(window.history, arguments); } catch(e) { try { window.location.hash = ""; } catch(_) {} } };',
+        '  }',
+        '})();',
+        'window.__translatarScriptError = function(){',
+        '  var el = document.getElementById("translatar-boot-status");',
+        '  if (el) { el.innerHTML = \x27\x3cdiv style="font-size:1.1rem;font-weight:800;color:#ffb4a2;"\x3eتعذر تحميل ملف التشغيل من GitHub\x3c/div\x3e\x3cdiv style="font-size:0.85rem;opacity:0.85;"\x3eتأكد من اتصال الإنترنت ومن أن المستودع عام (Public).\x3c/div\x3e\x27; }',
+        '};',
+        '\x3c/script\x3e',
+        '\x3cscript src="' + JS_URL + '" onerror="window.__translatarScriptError()"\x3e\x3c/script\x3e',
+        '\x3c/body\x3e',
+        '\x3c/html\x3e'
+      ].join('\n');
+
+      var doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+      if (doc) {
+        doc.open();
+        doc.write(frameHtml);
+        doc.close();
+      }
+    }
+
+    /* جلب أحدث رقم تحديث (Commit SHA) من GitHub تلقائياً لتجاوز كاش jsDelivr نهائياً */
+    var fallbackTimer = setTimeout(function () {
+      mountStudioIframe('main');
+    }, 2200);
+
+    if (typeof window.fetch === 'function') {
+      fetch('https://api.github.com/repos/' + REPO_PATH + '/commits/main', {
+        headers: { Accept: 'application/vnd.github.sha' },
+        cache: 'no-store'
+      })
+        .then(function (r) {
+          return r.ok ? r.text() : '';
+        })
+        .then(function (sha) {
+          clearTimeout(fallbackTimer);
+          var cleanSha = (sha || '').trim();
+          mountStudioIframe(/^[a-f0-9]{7,40}$/i.test(cleanSha) ? cleanSha : 'main');
+        })
+        .catch(function () {
+          clearTimeout(fallbackTimer);
+          mountStudioIframe('main');
+        });
+    } else {
+      clearTimeout(fallbackTimer);
+      mountStudioIframe('main');
     }
   })();
 </script>

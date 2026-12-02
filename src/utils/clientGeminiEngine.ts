@@ -76,10 +76,49 @@ export function normalizeModelName(name?: string): string {
 }
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const VERTEX_EXPRESS_API_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+const VERTEX_EXPRESS_V1BETA1_BASE = 'https://aiplatform.googleapis.com/v1beta1/publishers/google/models';
+const VERTEX_EXPRESS_V1_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
 
-// Remembers whether a given API key works via Google AI Studio (gemini) or Vertex AI Express Mode (vertex)
-const clientKeyEndpointMap = new Map<string, 'gemini' | 'vertex'>();
+type ClientEndpointMode = 'gemini' | 'vertex-v1beta1' | 'vertex-v1';
+
+// Remembers whether a given API key works via Google AI Studio (gemini) or Vertex AI Express Mode
+const clientKeyEndpointMap = new Map<string, ClientEndpointMode>();
+const ENDPOINT_CACHE_STORAGE_KEY = 'translatar_key_endpoints_v1';
+
+function loadCachedEndpoint(keyTag: string): ClientEndpointMode | undefined {
+  const mem = clientKeyEndpointMap.get(keyTag);
+  if (mem) return mem;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(ENDPOINT_CACHE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const val = parsed?.[keyTag];
+        if (val === 'gemini' || val === 'vertex-v1beta1' || val === 'vertex-v1') {
+          clientKeyEndpointMap.set(keyTag, val);
+          return val;
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return undefined;
+}
+
+function saveCachedEndpoint(keyTag: string, mode: ClientEndpointMode): void {
+  clientKeyEndpointMap.set(keyTag, mode);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(ENDPOINT_CACHE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      parsed[keyTag] = mode;
+      localStorage.setItem(ENDPOINT_CACHE_STORAGE_KEY, JSON.stringify(parsed));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 // In-memory per-key/per-model cooldown map to avoid hammering quota-exhausted models
 const clientModelCooldowns = new Map<string, { until: number; isDaily: boolean }>();
@@ -339,17 +378,20 @@ function isNonSpeechHallucination(text?: string): boolean {
 }
 
 async function fetchSingleGeminiEndpoint(
-  endpointType: 'gemini' | 'vertex',
+  endpointType: ClientEndpointMode,
   model: string,
   apiKey: string,
   body: Record<string, unknown>,
   signal: AbortSignal
 ): Promise<any> {
   const normModel = encodeURIComponent(normalizeModelName(model));
-  const url =
-    endpointType === 'vertex'
-      ? `${VERTEX_EXPRESS_API_BASE}/${normModel}:generateContent`
-      : `${GEMINI_API_BASE}/${normModel}:generateContent`;
+  const baseUrl =
+    endpointType === 'vertex-v1beta1'
+      ? VERTEX_EXPRESS_V1BETA1_BASE
+      : endpointType === 'vertex-v1'
+      ? VERTEX_EXPRESS_V1_BASE
+      : GEMINI_API_BASE;
+  const url = `${baseUrl}/${normModel}:generateContent`;
 
   const res = await fetch(url, {
     method: 'POST',
@@ -392,13 +434,14 @@ async function fetchGeminiJson(
   externalSignal?.addEventListener('abort', onAbort, { once: true });
 
   const keyTag = apiKey.slice(0, 8) + ':' + apiKey.slice(-6);
-  const cachedEndpoint = clientKeyEndpointMap.get(keyTag);
+  const cachedEndpoint = loadCachedEndpoint(keyTag);
   const isAqStyleKey = /^AQ\./i.test(apiKey);
-  const endpointsToTry: Array<'gemini' | 'vertex'> = cachedEndpoint
-    ? [cachedEndpoint]
-    : isAqStyleKey
-    ? ['gemini', 'vertex']
+  const defaultOrder: ClientEndpointMode[] = isAqStyleKey
+    ? ['gemini', 'vertex-v1beta1', 'vertex-v1']
     : ['gemini'];
+  const endpointsToTry: ClientEndpointMode[] = cachedEndpoint
+    ? [cachedEndpoint, ...defaultOrder.filter((ep) => ep !== cachedEndpoint)]
+    : defaultOrder;
 
   try {
     let lastErr: any = null;
@@ -406,23 +449,24 @@ async function fetchGeminiJson(
       const ep = endpointsToTry[i];
       try {
         const data = await fetchSingleGeminiEndpoint(ep, model, apiKey, body, controller.signal);
-        clientKeyEndpointMap.set(keyTag, ep);
+        saveCachedEndpoint(keyTag, ep);
         return data;
       } catch (err: any) {
         lastErr = err;
         if (controller.signal.aborted) throw err;
         const msg = String(err?.message || '');
         const reason = String(err?.reason || '');
-        const canFallbackToVertex =
-          ep === 'gemini' &&
-          endpointsToTry.length > 1 &&
+        const hasMore = i + 1 < endpointsToTry.length;
+        const canTryNextEndpoint =
+          hasMore &&
           (err?.status === 401 ||
             err?.status === 403 ||
             err?.status === 400 ||
+            err?.status === 404 ||
             reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED' ||
             msg.includes('API_KEY_INVALID') ||
             msg.includes('key not valid'));
-        if (canFallbackToVertex) {
+        if (canTryNextEndpoint) {
           continue;
         }
         throw err;
