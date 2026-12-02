@@ -2757,8 +2757,10 @@ app.post('/api/validate-key', async (req, res) => {
       ...(isAqStyleKey ? [{ label: 'vertex-express', client: new GoogleGenAI({ vertexai: true, apiKey: keyToTest }) }] : []),
     ];
 
-    // Multi-model verification chain (active Gemini models)
-    const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    // Multi-model verification chain (active Gemini models + Vertex Express models for AQ. keys)
+    const candidateModels = isAqStyleKey
+      ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+      : ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
     let verifiedModel = '';
     let lastError: any = null;
 

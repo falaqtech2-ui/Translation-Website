@@ -9,35 +9,24 @@
 ```bash
 npm run build:blogger
 ```
-سينتج لك ملفان فقط داخل مجلد `blogger-dist/`:
-1. `translatar-blogger.js`
-2. `translatar-blogger.css`
+سينتج لك ملفان مضغوطان داخل مجلد `blogger-dist/`:
+1. `translatar-blogger.min.js`
+2. `translatar-blogger.min.css`
 
 ---
 
 ## الخطوة 2: رفع الملفين مجاناً على GitHub
-1. أنشئ مستودعاً عاماً (**Public Repository**) جديداً على حسابك في GitHub (مثلاً باسم `translatar-blogger`).
-2. ارفع داخله مجلد `blogger-dist` (الذي يحتوي على الملفين `translatar-blogger.js` و `translatar-blogger.css`).
-3. سيصبح رابطا الملفين جاهزين تلقائياً عبر شبكة التوزيع السريعة المجانية **jsDelivr**:
-   - CSS:
-     `https://cdn.jsdelivr.net/gh/اسم_حسابك/اسم_المستودع@main/blogger-dist/translatar-blogger.css`
-   - JS:
-     `https://cdn.jsdelivr.net/gh/اسم_حسابك/اسم_المستودع@main/blogger-dist/translatar-blogger.js`
-
-*(ملاحظة: يمكنك أيضاً رفع مجلد `blogger-dist` على Cloudflare Pages أو Netlify أو GitHub Pages واستبدال الرابطين بنفس الطريقة).*
+1. ارفع المشروع (بما فيه مجلد `blogger-dist/`) إلى مستودعك العام على GitHub (`falaqtech2-ui/Translation-Website` — فرع `main`).
+2. سيقوم كود الصفحة الثابتة تلقائياً بقراءة أحدث رقم تحديث (`Commit SHA`) من فرع `main` وتحميل النسخة الأحدث مباشرة عبر `jsDelivr` دون الانتظار لانتهاء الكاش:
+   - CSS: `https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@<COMMIT_SHA>/blogger-dist/translatar-blogger.min.css`
+   - JS: `https://cdn.jsdelivr.net/gh/falaqtech2-ui/Translation-Website@<COMMIT_SHA>/blogger-dist/translatar-blogger.min.js`
 
 ---
 
-## الخطوة 3: إضافة الاستوديو كصفحة ثابتة داخل نفس مدونتك على بلوجر
-1. افتح لوحة تحكم **بلوجر (Blogger)** لمدونتك الحالية.
-2. من القائمة الجانبية اختر **الصفحات (Pages)** ← اضغط **صفحة جديدة (New Page)**.
-3. اكتب عنوان الصفحة (مثلاً: `استوديو ترجمة الفيديوهات بالذكاء الاصطناعي`).
-4. اضغط على أيقونة القلم أعلى يمين/يسار المحرر واختر **عرض HTML (HTML View)**.
-5. انسخ كامل محتوى الملف `blogger/blogger-page-embed.html`.
-6. استبدل `YOUR_GITHUB_USER/YOUR_REPO` في الرابطين باسم حسابك واسم المستودع على GitHub.
-7. اضغط **نشر (Publish)** — ومبارك! سيعمل الاستوديو الآن على رابط مثل:
-   `https://yourblog.blogspot.com/p/studio.html`
-8. يمكنك إضافة رابط هذه الصفحة في القائمة العلوية لمدونتك ليدخل إليها الزوار بضغطة واحدة.
+## الخطوة 3: تحديث كود الصفحة الثابتة على بلوجر
+1. افتح لوحة تحكم **بلوجر (Blogger)** لمدونتك، وافتح صفحة الأداة بوضع **عرض HTML (HTML View)**.
+2. استبدل كامل كود الصفحة بمحتوى الملف `blogger/blogger-page-embed.html`.
+3. اضغط **تحديث / نشر (Update / Publish)** — بعد هذه الخطوة لن تحتاج لتعديل كود بلوجر مرة أخرى عند كل تحديث على GitHub.
 
 ---
 
@@ -45,11 +34,11 @@ npm run build:blogger
 لكي تعمل التعليقات والمزامنة السحابية ولوحة المالك (`#/admin`) على نطاق مدونتك:
 1. افتح [Firebase Console](https://console.firebase.google.com/) لمشروعك.
 2. اذهب إلى **Authentication** ← **Settings** ← **Authorized domains**.
-3. اضغط **Add domain** وأضف نطاق مدونتك (مثلاً `yourblog.blogspot.com` أو الدومين المخصص الخاص بك).
+3. اضغط **Add domain** وأضف نطاق مدونتك (مثلاً `www.aqlantech.com`).
 
 ---
 
 ## ملاحظات مهمة عن وضع بلوجر المستقل
-- **الترجمة والدبلجة:** يعمل التطبيق مباشرة من متصفح الزائر باستخدام **مفتاح Google Gemini API المجاني الخاص بالزائر** (يُحفظ في متصفح الزائر فقط ولا يُرسل لأي خادم خارجي).
-- **لوحة المالك:** للوصول إلى لوحة المالك من داخل صفحة بلوجر، أضف `#/admin` في نهاية رابط الصفحة (مثال: `https://yourblog.blogspot.com/p/studio.html#/admin`).
+- **دعم جميع صيغ مفاتيح Gemini:** يدعم الاستوديو تلقائياً كلاً من المفاتيح الجديدة التي تبدأ بـ **`AQ.`** (عبر Google AI Studio وVertex AI Express) والمفاتيح التقليدية التي تبدأ بـ **`AIza...`**، وتُحفظ المفاتيح محلياً في متصفح الزائر فقط.
+- **لوحة المالك:** للوصول إلى لوحة المالك من داخل صفحة بلوجر، أضف `#/admin` في نهاية رابط الصفحة.
 - **الفيديوهات المحلية:** يفضّل استخدام صيغ MP4 أو WebM أو MP3/WAV المدعومة مباشرة في المتصفح (بأحجام تناسب ذاكرة المتصفح).

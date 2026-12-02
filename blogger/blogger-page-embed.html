@@ -552,6 +552,23 @@
     }
 
     /* جلب أحدث رقم تحديث (Commit SHA) من GitHub تلقائياً لتجاوز كاش jsDelivr نهائياً */
+    var SHA_CACHE_KEY = 'translatar_gh_sha_v1';
+    var SHA_CACHE_TTL_MS = 120000;
+    try {
+      var cachedRaw = sessionStorage.getItem(SHA_CACHE_KEY);
+      if (cachedRaw) {
+        var cachedObj = JSON.parse(cachedRaw);
+        if (
+          cachedObj &&
+          /^[a-f0-9]{7,40}$/i.test(cachedObj.sha || '') &&
+          Date.now() - (cachedObj.ts || 0) < SHA_CACHE_TTL_MS
+        ) {
+          mountStudioIframe(cachedObj.sha);
+          return;
+        }
+      }
+    } catch (e) {}
+
     var fallbackTimer = setTimeout(function () {
       mountStudioIframe('main');
     }, 2200);
@@ -567,7 +584,14 @@
         .then(function (sha) {
           clearTimeout(fallbackTimer);
           var cleanSha = (sha || '').trim();
-          mountStudioIframe(/^[a-f0-9]{7,40}$/i.test(cleanSha) ? cleanSha : 'main');
+          if (/^[a-f0-9]{7,40}$/i.test(cleanSha)) {
+            try {
+              sessionStorage.setItem(SHA_CACHE_KEY, JSON.stringify({ sha: cleanSha, ts: Date.now() }));
+            } catch (e) {}
+            mountStudioIframe(cleanSha);
+          } else {
+            mountStudioIframe('main');
+          }
         })
         .catch(function () {
           clearTimeout(fallbackTimer);

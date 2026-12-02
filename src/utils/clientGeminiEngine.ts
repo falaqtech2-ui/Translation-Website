@@ -83,7 +83,20 @@ type ClientEndpointMode = 'gemini' | 'vertex-v1beta1' | 'vertex-v1';
 
 // Remembers whether a given API key works via Google AI Studio (gemini) or Vertex AI Express Mode
 const clientKeyEndpointMap = new Map<string, ClientEndpointMode>();
+const clientKeyVerifiedModelMap = new Map<string, string>();
 const ENDPOINT_CACHE_STORAGE_KEY = 'translatar_key_endpoints_v1';
+const MODEL_CACHE_STORAGE_KEY = 'translatar_key_models_v1';
+
+const VALIDATION_CANDIDATE_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+];
+
+function getKeyCacheTag(apiKey: string): string {
+  return apiKey.slice(0, 8) + ':' + apiKey.slice(-6);
+}
 
 function loadCachedEndpoint(keyTag: string): ClientEndpointMode | undefined {
   const mem = clientKeyEndpointMap.get(keyTag);
@@ -114,6 +127,42 @@ function saveCachedEndpoint(keyTag: string, mode: ClientEndpointMode): void {
       const parsed = raw ? JSON.parse(raw) : {};
       parsed[keyTag] = mode;
       localStorage.setItem(ENDPOINT_CACHE_STORAGE_KEY, JSON.stringify(parsed));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadCachedVerifiedModel(keyTag: string): string | undefined {
+  const mem = clientKeyVerifiedModelMap.get(keyTag);
+  if (mem) return mem;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(MODEL_CACHE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const val = parsed?.[keyTag];
+        if (typeof val === 'string' && val.trim()) {
+          clientKeyVerifiedModelMap.set(keyTag, val.trim());
+          return val.trim();
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return undefined;
+}
+
+function saveCachedVerifiedModel(keyTag: string, modelName: string): void {
+  const norm = normalizeModelName(modelName);
+  clientKeyVerifiedModelMap.set(keyTag, norm);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(MODEL_CACHE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      parsed[keyTag] = norm;
+      localStorage.setItem(MODEL_CACHE_STORAGE_KEY, JSON.stringify(parsed));
     }
   } catch {
     // ignore storage errors
@@ -518,8 +567,19 @@ export async function validateGeminiKeyClient(rawKey: string): Promise<ClientKey
     };
   }
 
-  const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  const keyTag = getKeyCacheTag(keyToTest);
+  const cachedModel = loadCachedVerifiedModel(keyTag);
+  const isAqStyleKey = /^AQ\./i.test(keyToTest);
+  const baseOrder = isAqStyleKey
+    ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+    : VALIDATION_CANDIDATE_MODELS;
+  const candidateModels = cachedModel
+    ? [cachedModel, ...baseOrder.filter((m) => m !== cachedModel)]
+    : baseOrder;
+
   let lastErrorMsg = '';
+  let sawInvalidKey = false;
+  let sawPermissionDenied = false;
 
   for (const modelToTest of candidateModels) {
     try {
@@ -527,9 +587,10 @@ export async function validateGeminiKeyClient(rawKey: string): Promise<ClientKey
         modelToTest,
         keyToTest,
         { contents: [{ role: 'user', parts: [{ text: 'Ping' }] }] },
-        10000
+        12000
       );
       if (data) {
+        saveCachedVerifiedModel(keyTag, modelToTest);
         return {
           success: true,
           isConfigured: true,
@@ -543,34 +604,53 @@ export async function validateGeminiKeyClient(rawKey: string): Promise<ClientKey
       lastErrorMsg = msg;
 
       if (err?.status === 429 || msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.toLowerCase().includes('quota')) {
+        saveCachedVerifiedModel(keyTag, modelToTest);
         return {
           success: true,
           isConfigured: true,
           isQuotaLimited: true,
           cleanedKey: keyToTest,
           verifiedModel: modelToTest,
-          message: 'المفتاح موثق في Google AI Studio، لكنه وصل للحد المجاني المؤقت (429) الآن. يمكنك الانتظار دقيقة أو إضافة مفتاح احتياطي.',
+          message: 'المفتاح موثق في Google، لكنه وصل للحد المجاني المؤقت (429) الآن. يمكنك الانتظار دقيقة أو إضافة مفتاح احتياطي.',
         };
       }
 
-      if (msg.includes('API_KEY_INVALID') || msg.includes('key not valid') || msg.includes('not a valid API key')) {
-        return {
-          success: false,
-          cleanedKey: keyToTest,
-          error: msg,
-          message: 'مفتاح API غير صحيح أو تم حذفه. افتح Google AI Studio وأنشئ مفتاحاً جديداً ثم الصقه هنا.',
-        };
+      if (msg.includes('API_KEY_INVALID') || msg.includes('key not valid') || msg.includes('not a valid API key') || err?.status === 401) {
+        sawInvalidKey = true;
+        if (!isAqStyleKey) {
+          return {
+            success: false,
+            cleanedKey: keyToTest,
+            error: msg,
+            message: 'مفتاح API غير صحيح أو تم حذفه. افتح Google AI Studio وأنشئ مفتاحاً جديداً ثم الصقه هنا.',
+          };
+        }
+        continue;
       }
 
       if (msg.includes('PERMISSION_DENIED') || err?.status === 403) {
-        return {
-          success: false,
-          cleanedKey: keyToTest,
-          error: msg,
-          message: 'هذا المفتاح مقيّد الصلاحيات أو لم تُفعّل له واجهة Gemini API. أنشئ مفتاحاً جديداً عبر "Create API key in new project".',
-        };
+        sawPermissionDenied = true;
+        continue;
       }
     }
+  }
+
+  if (sawInvalidKey) {
+    return {
+      success: false,
+      cleanedKey: keyToTest,
+      error: lastErrorMsg,
+      message: 'مفتاح API غير صحيح أو منتهي الصلاحية. تأكد من نسخ المفتاح كاملاً من Google AI Studio أو Vertex AI Studio ثم أعد المحاولة.',
+    };
+  }
+
+  if (sawPermissionDenied) {
+    return {
+      success: false,
+      cleanedKey: keyToTest,
+      error: lastErrorMsg,
+      message: 'هذا المفتاح مقيّد الصلاحيات أو لم تُفعّل له واجهة Gemini / Vertex AI. تأكد من صلاحيات المفتاح أو أنشئ مفتاحاً جديداً.',
+    };
   }
 
   return {
@@ -579,7 +659,7 @@ export async function validateGeminiKeyClient(rawKey: string): Promise<ClientKey
     error: lastErrorMsg,
     message: lastErrorMsg.includes('مهلة')
       ? 'انتهت مهلة الاتصال بخادم Google أثناء التحقق. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.'
-      : 'تعذر الاتصال بخوادم Google AI Studio عبر هذا المفتاح.',
+      : `تعذر الاتصال بخوادم Google عبر هذا المفتاح (${lastErrorMsg.slice(0, 120)}).`,
   };
 }
 
@@ -741,11 +821,23 @@ export async function transcribeAudioClient(params: ClientTranscribeParams): Pro
     : undefined;
 
   const chosen = normalizeModelName(params.model);
+  const keyTag = getKeyCacheTag(cleanedKey);
+  const cachedVerifiedModel = loadCachedVerifiedModel(keyTag);
+  const isAqStyleKey = /^AQ\./i.test(cleanedKey);
   const candidates: string[] = [];
-  if (chosen && chosen !== 'gemini-3.5-transcribe') {
+  if (isAqStyleKey && cachedVerifiedModel && !candidates.includes(cachedVerifiedModel)) {
+    candidates.push(cachedVerifiedModel);
+  }
+  if (chosen && chosen !== 'gemini-3.5-transcribe' && !candidates.includes(chosen)) {
     candidates.push(chosen);
   }
-  for (const fallback of ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']) {
+  if (cachedVerifiedModel && !candidates.includes(cachedVerifiedModel)) {
+    candidates.push(cachedVerifiedModel);
+  }
+  const fallbackPool = isAqStyleKey
+    ? ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+    : ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  for (const fallback of fallbackPool) {
     if (!candidates.includes(fallback)) candidates.push(fallback);
   }
 
@@ -939,7 +1031,7 @@ export async function generateTtsClient(params: ClientTtsParams): Promise<{
   if (requested && requested !== 'default' && requested !== 'custom' && requested.includes('tts')) {
     ttsModels.push(requested);
   }
-  for (const m of ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts']) {
+  for (const m of ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts']) {
     if (!ttsModels.includes(m)) ttsModels.push(m);
   }
 
