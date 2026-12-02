@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ApiKeyItem } from '../types';
-import { isStandaloneBloggerMode, validateGeminiKeyClient } from '../utils/clientGeminiEngine';
+import { cleanApiKey, isStandaloneBloggerMode, validateGeminiKeyClient } from '../utils/clientGeminiEngine';
 
 export type VisitorKeyModalReason = 'upload' | 'trial_completed' | 'quota_exceeded' | 'manual';
 
@@ -112,9 +112,19 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
   if (!isOpen || typeof document === 'undefined') return null;
 
   const cleanLocalKeyInput = (raw: string): string => {
-    const trimmed = raw.trim().replace(/['"`\s]/g, '');
-    return trimmed;
+    return cleanApiKey(raw).replace(/['"`\s]/g, '');
   };
+
+  const findDuplicateSavedKey = (rawKey: string): ApiKeyItem | undefined => {
+    const target = cleanLocalKeyInput(rawKey);
+    if (!target) return undefined;
+    return savedKeys.find((item) => cleanLocalKeyInput(item.key) === target);
+  };
+
+  const duplicateSavedKey = findDuplicateSavedKey(apiKeyInput);
+  const duplicateKeyMessage = duplicateSavedKey
+    ? `هذا المفتاح تم تخزينه مسبقاً${duplicateSavedKey.name ? ` (${duplicateSavedKey.name})` : ''}، ولا يمكن تكرار تخزينه. يرجى إدخال مفتاح جديد أو اختياره من قائمة المفاتيح المحفوظة أعلاه.`
+    : null;
 
   const handlePasteClipboard = async () => {
     setClipboardFeedback(null);
@@ -148,6 +158,16 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
       return;
     }
 
+    const existingDuplicate = findDuplicateSavedKey(cleaned);
+    if (existingDuplicate) {
+      setValidation({
+        testing: false,
+        success: false,
+        message: `هذا المفتاح تم تخزينه مسبقاً${existingDuplicate.name ? ` (${existingDuplicate.name})` : ''}، ولا يمكن تكرار تخزينه. يرجى إدخال مفتاح جديد أو اختياره من القائمة أعلاه.`,
+      });
+      return;
+    }
+
     setValidation({ testing: true });
     try {
       let data: any;
@@ -164,9 +184,19 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
           data = await validateGeminiKeyClient(cleaned);
         }
       }
-      const normalized = data.cleanedKey || cleaned;
+      const normalized = cleanLocalKeyInput(data.cleanedKey || cleaned);
       if (normalized !== apiKeyInput) {
         setApiKeyInput(normalized);
+      }
+
+      const normalizedDuplicate = findDuplicateSavedKey(normalized);
+      if (normalizedDuplicate) {
+        setValidation({
+          testing: false,
+          success: false,
+          message: `هذا المفتاح تم تخزينه مسبقاً${normalizedDuplicate.name ? ` (${normalizedDuplicate.name})` : ''}، ولا يمكن تكرار تخزينه. يرجى إدخال مفتاح جديد أو اختياره من القائمة أعلاه.`,
+        });
+        return;
       }
 
       if (data.success && !data.isQuotaLimited) {
@@ -622,7 +652,17 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
               </div>
             )}
 
-            {validation.message && (
+            {duplicateKeyMessage && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl border text-xs flex items-start gap-2 bg-[#FCE2EE] dark:bg-[#3A0C22] border-[#C4005B] text-[#80003B] dark:text-[#FF9AC8]"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="font-bold leading-relaxed">{duplicateKeyMessage}</span>
+              </div>
+            )}
+
+            {!duplicateKeyMessage && validation.message && (
               <div
                 className={`p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
                   validation.success && !validation.isQuotaLimited
@@ -641,7 +681,7 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
                   <span className="font-bold leading-relaxed">{validation.message}</span>
                 </div>
 
-                {validation.isQuotaLimited && validation.cleanedKey && (
+                {validation.isQuotaLimited && validation.cleanedKey && !findDuplicateSavedKey(validation.cleanedKey) && (
                   <button
                     type="button"
                     onClick={() => onActivateKey(validation.cleanedKey!, keyLabelInput.trim() || undefined)}
@@ -656,8 +696,8 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="submit"
-                disabled={validation.testing}
-                className="flex-1 min-w-[200px] py-3 px-5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 btn-fx btn-emerald"
+                disabled={validation.testing || Boolean(duplicateSavedKey)}
+                className="flex-1 min-w-[200px] py-3 px-5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed btn-fx btn-emerald"
               >
                 {validation.testing ? (
                   <>

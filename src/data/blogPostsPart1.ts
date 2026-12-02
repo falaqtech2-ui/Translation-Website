@@ -336,7 +336,7 @@ export const BLOG_POSTS_PART_1: BlogPost[] = [
           {
             title: 'توليد المفتاح ونسخه',
             action: 'اضغط على زر Create API Key ثم اختر إنشاء مشروع جديد أو مشروع حالي واضغط Copy.',
-            result: 'يصبح معك نص مفتاح يبدأ غالباً بـ AIza... جاهزاً للّصق.',
+            result: 'يصبح معك نص مفتاح يبدأ عادةً بـ AQ. أو AIza... جاهزاً للّصق.',
           },
           {
             title: 'لصق المفتاح وفحص الاتصال في TranslatAR Studio',

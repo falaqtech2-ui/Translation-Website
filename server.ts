@@ -227,10 +227,10 @@ function normalizeModelName(name?: string): string {
   return cleaned;
 }
 
-// Helper to clean API key of quotes, whitespace, and variable prefixes (e.g. GEMINI_API_KEY= or key:)
+// Helper to clean API key of quotes, whitespace, invisible RTL/LTR marks, and variable prefixes (e.g. GEMINI_API_KEY= or key:)
 function cleanApiKey(rawKey?: string): string {
   if (!rawKey) return '';
-  let cleaned = rawKey.trim();
+  let cleaned = rawKey.replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '').trim();
   cleaned = cleaned.replace(/^GEMINI_API_KEY\s*[:=]\s*/i, '').trim();
   cleaned = cleaned.replace(/^API_KEY\s*[:=]\s*/i, '').trim();
   cleaned = cleaned.replace(/^key\s*[:=]\s*/i, '').trim();
@@ -2743,57 +2743,68 @@ app.post('/api/validate-key', async (req, res) => {
       });
     }
 
-    const testAi = new GoogleGenAI({ apiKey: keyToTest });
+    const isAqStyleKey = /^AQ\./i.test(keyToTest);
+    const clientModes: Array<{ label: string; client: GoogleGenAI }> = [
+      { label: 'gemini', client: new GoogleGenAI({ apiKey: keyToTest }) },
+      ...(isAqStyleKey ? [{ label: 'vertex-express', client: new GoogleGenAI({ vertexai: true, apiKey: keyToTest }) }] : []),
+    ];
 
     // Multi-model verification chain (active Gemini models)
     const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
     let verifiedModel = '';
     let lastError: any = null;
 
-    for (const modelToTest of candidateModels) {
-      try {
-        console.log(`[ValidateKey] Testing model: ${modelToTest}`);
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), 10000));
-        const response: any = await Promise.race([
-          testAi.models.generateContent({
-            model: modelToTest,
-            contents: 'Ping',
-          }),
-          timeoutPromise,
-        ]);
-        if (response) {
-          verifiedModel = modelToTest;
-          console.log(`[ValidateKey] Verified successfully with: ${verifiedModel}`);
-          break;
-        }
-      } catch (err: any) {
-        lastError = err;
-        const msg = err?.message || String(err);
+    outerLoop:
+    for (const mode of clientModes) {
+      for (const modelToTest of candidateModels) {
+        try {
+          console.log(`[ValidateKey:${mode.label}] Testing model: ${modelToTest}`);
+          const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Connection timeout')), 10000));
+          const response: any = await Promise.race([
+            mode.client.models.generateContent({
+              model: modelToTest,
+              contents: 'Ping',
+            }),
+            timeoutPromise,
+          ]);
+          if (response) {
+            verifiedModel = modelToTest;
+            console.log(`[ValidateKey:${mode.label}] Verified successfully with: ${verifiedModel}`);
+            break outerLoop;
+          }
+        } catch (err: any) {
+          lastError = err;
+          const msg = err?.message || String(err);
 
-        // If quota limit reached (429), the API key itself is authenticated and 100% valid!
-        if (msg.includes('429') || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) {
-          return res.json({
-            success: true,
-            isQuotaLimited: true,
-            cleanedKey: keyToTest,
-            message: 'المفتاح موثق في Google AI Studio، لكنه وصل للحد المجاني المؤقت (429) الآن. يمكنك الانتظار دقيقة أو إنشاء مفتاح جديد بمشروع آخر.',
-            verifiedModel: modelToTest,
-          });
-        }
+          // If quota limit reached (429), the API key itself is authenticated and 100% valid!
+          if (msg.includes('429') || msg.includes('quota') || msg.includes('RESOURCE_EXHAUSTED')) {
+            return res.json({
+              success: true,
+              isQuotaLimited: true,
+              cleanedKey: keyToTest,
+              message: 'المفتاح موثق في Google AI Studio، لكنه وصل للحد المجاني المؤقت (429) الآن. يمكنك الانتظار دقيقة أو إنشاء مفتاح جديد بمشروع آخر.',
+              verifiedModel: modelToTest,
+            });
+          }
 
-        // If outright invalid key, return immediately
-        if (msg.includes('API_KEY_INVALID') || msg.includes('key not valid') || msg.includes('not a valid API key')) {
-          return res.json({
-            success: false,
-            cleanedKey: keyToTest,
-            message: 'مفتاح API غير صحيح أو تم حذفه. افتح Google AI Studio وأنشئ مفتاحاً جديداً ثم الصقه هنا.',
-            error: msg,
-          });
-        }
+          // If AQ. key failed auth on standard Gemini endpoint, try Vertex Express before rejecting
+          const hasNextMode = mode.label === 'gemini' && clientModes.length > 1;
+          if (msg.includes('API_KEY_INVALID') || msg.includes('key not valid') || msg.includes('not a valid API key') || msg.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED')) {
+            if (hasNextMode) {
+              break;
+            }
+            return res.json({
+              success: false,
+              cleanedKey: keyToTest,
+              message: 'مفتاح API غير صحيح أو تم حذفه. افتح Google AI Studio وأنشئ مفتاحاً جديداً ثم الصقه هنا.',
+              error: msg,
+            });
+          }
 
-        // If permission error, stop immediately without trying other models
-        if (msg.includes('PERMISSION_DENIED') || msg.includes('403') || msg.includes('insufficient authentication scopes')) {
-          break;
+          // If permission error, break inner model loop (still allows Vertex Express fallback if AQ.)
+          if (msg.includes('PERMISSION_DENIED') || msg.includes('403') || msg.includes('insufficient authentication scopes')) {
+            break;
+          }
         }
       }
     }

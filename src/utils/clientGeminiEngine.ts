@@ -40,7 +40,7 @@ export function isStandaloneBloggerMode(): boolean {
 
 export function cleanApiKey(rawKey?: string): string {
   if (!rawKey) return '';
-  let cleaned = rawKey.trim();
+  let cleaned = rawKey.replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '').trim();
   cleaned = cleaned.replace(/^GEMINI_API_KEY\s*[:=]\s*/i, '').trim();
   cleaned = cleaned.replace(/^API_KEY\s*[:=]\s*/i, '').trim();
   cleaned = cleaned.replace(/^key\s*[:=]\s*/i, '').trim();
@@ -76,6 +76,10 @@ export function normalizeModelName(name?: string): string {
 }
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const VERTEX_EXPRESS_API_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+
+// Remembers whether a given API key works via Google AI Studio (gemini) or Vertex AI Express Mode (vertex)
+const clientKeyEndpointMap = new Map<string, 'gemini' | 'vertex'>();
 
 // In-memory per-key/per-model cooldown map to avoid hammering quota-exhausted models
 const clientModelCooldowns = new Map<string, { until: number; isDaily: boolean }>();
@@ -334,6 +338,40 @@ function isNonSpeechHallucination(text?: string): boolean {
   return false;
 }
 
+async function fetchSingleGeminiEndpoint(
+  endpointType: 'gemini' | 'vertex',
+  model: string,
+  apiKey: string,
+  body: Record<string, unknown>,
+  signal: AbortSignal
+): Promise<any> {
+  const normModel = encodeURIComponent(normalizeModelName(model));
+  const url =
+    endpointType === 'vertex'
+      ? `${VERTEX_EXPRESS_API_BASE}/${normModel}:generateContent`
+      : `${GEMINI_API_BASE}/${normModel}:generateContent`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const apiMsg = data?.error?.message || `HTTP ${res.status}`;
+    const err: any = new Error(apiMsg);
+    err.status = res.status;
+    err.reason = data?.error?.details?.[0]?.reason || data?.error?.status || '';
+    throw err;
+  }
+  return data;
+}
+
 async function fetchGeminiJson(
   model: string,
   apiKey: string,
@@ -353,23 +391,44 @@ async function fetchGeminiJson(
   const onAbort = () => controller.abort();
   externalSignal?.addEventListener('abort', onAbort, { once: true });
 
-  try {
-    const url = `${GEMINI_API_BASE}/${encodeURIComponent(normalizeModelName(model))}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
+  const keyTag = apiKey.slice(0, 8) + ':' + apiKey.slice(-6);
+  const cachedEndpoint = clientKeyEndpointMap.get(keyTag);
+  const isAqStyleKey = /^AQ\./i.test(apiKey);
+  const endpointsToTry: Array<'gemini' | 'vertex'> = cachedEndpoint
+    ? [cachedEndpoint]
+    : isAqStyleKey
+    ? ['gemini', 'vertex']
+    : ['gemini'];
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const apiMsg = data?.error?.message || `HTTP ${res.status}`;
-      const err: any = new Error(apiMsg);
-      err.status = res.status;
-      throw err;
+  try {
+    let lastErr: any = null;
+    for (let i = 0; i < endpointsToTry.length; i++) {
+      const ep = endpointsToTry[i];
+      try {
+        const data = await fetchSingleGeminiEndpoint(ep, model, apiKey, body, controller.signal);
+        clientKeyEndpointMap.set(keyTag, ep);
+        return data;
+      } catch (err: any) {
+        lastErr = err;
+        if (controller.signal.aborted) throw err;
+        const msg = String(err?.message || '');
+        const reason = String(err?.reason || '');
+        const canFallbackToVertex =
+          ep === 'gemini' &&
+          endpointsToTry.length > 1 &&
+          (err?.status === 401 ||
+            err?.status === 403 ||
+            err?.status === 400 ||
+            reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED' ||
+            msg.includes('API_KEY_INVALID') ||
+            msg.includes('key not valid'));
+        if (canFallbackToVertex) {
+          continue;
+        }
+        throw err;
+      }
     }
-    return data;
+    throw lastErr;
   } catch (err: any) {
     if (timedOut && !externalSignal?.aborted) {
       const timeoutErr: any = new Error('انتهت مهلة انتظار نموذج الذكاء الاصطناعي — يرجى إعادة المحاولة.');
@@ -542,7 +601,7 @@ export async function transcribeAudioClient(params: ClientTranscribeParams): Pro
   };
 }> {
   const cleanedKey = cleanApiKey(params.apiKey);
-  if (!cleanedKey || cleanedKey.length < 15) {
+  if (!cleanedKey || cleanedKey.length < 6) {
     const err: any = new Error(
       'يرجى إضافة مفتاح Google Gemini API المجاني الخاص بك أولاً لبدء الترجمة في وضع بلوجر المستقل.'
     );
@@ -810,7 +869,7 @@ export async function generateTtsClient(params: ClientTtsParams): Promise<{
   isQuotaError?: boolean;
 }> {
   const cleanedKey = cleanApiKey(params.apiKey);
-  if (!cleanedKey || cleanedKey.length < 15 || !params.text?.trim()) {
+  if (!cleanedKey || cleanedKey.length < 6 || !params.text?.trim()) {
     return { success: false, audioBase64: null };
   }
 

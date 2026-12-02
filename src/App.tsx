@@ -11,6 +11,7 @@ import {
   getLanguageInfo,
   GeminiSettingsConfig,
   DEFAULT_GEMINI_CONFIG,
+  ApiKeyItem,
   ApiKeyRotationResult,
 } from './types';
 import { VideoPlayer } from './components/VideoPlayer';
@@ -57,7 +58,7 @@ import {
 import { ensureAdSenseScriptLoaded } from './services/adsenseConfig';
 
 import { transcribeVideoFile, prepareFullVideo, preAnalyzeVideoAudio, PreparationProgress, getAudioSliceForTimeRange } from './utils/audioProcessor';
-import { isStandaloneBloggerMode, validateGeminiKeyClient } from './utils/clientGeminiEngine';
+import { cleanApiKey, isStandaloneBloggerMode, validateGeminiKeyClient } from './utils/clientGeminiEngine';
 import { LiveTranslateSocketClient } from './utils/liveTranslateSocket';
 import { arabicTTS } from './utils/ttsSpeaker';
 import {
@@ -399,11 +400,40 @@ export default function App() {
 
 
 
+  const normalizeSavedApiKey = (raw: string): string => cleanApiKey(raw).replace(/['"`\s]/g, '');
+
+  const deduplicateGeminiConfig = (config: GeminiSettingsConfig): GeminiSettingsConfig => {
+    const rawKeys = Array.isArray(config.customKeys) ? config.customKeys : [];
+    const seen = new Map<string, string>();
+    const dedupedKeys: ApiKeyItem[] = [];
+    let resolvedActiveId = config.activeKeyId;
+
+    for (const item of rawKeys) {
+      const normalized = normalizeSavedApiKey(item?.key || '');
+      if (!normalized) continue;
+      const existingId = seen.get(normalized);
+      if (existingId) {
+        if (resolvedActiveId === item.id) {
+          resolvedActiveId = existingId;
+        }
+        continue;
+      }
+      seen.set(normalized, item.id);
+      dedupedKeys.push({ ...item, key: normalized });
+    }
+
+    return {
+      ...config,
+      customKeys: dedupedKeys,
+      activeKeyId: resolvedActiveId,
+    };
+  };
+
   // Gemini AI Keys & Models Configuration (with localStorage persistence)
   const [geminiConfig, setGeminiConfig] = useState<GeminiSettingsConfig>(() => {
     try {
       const saved = localStorage.getItem('translatar_gemini_config');
-      if (saved) return JSON.parse(saved);
+      if (saved) return deduplicateGeminiConfig(JSON.parse(saved));
     } catch {
       // ignore
     }
@@ -411,9 +441,10 @@ export default function App() {
   });
 
   const handleUpdateGeminiConfig = (newConfig: GeminiSettingsConfig) => {
-    setGeminiConfig(newConfig);
+    const sanitizedConfig = deduplicateGeminiConfig(newConfig);
+    setGeminiConfig(sanitizedConfig);
     try {
-      localStorage.setItem('translatar_gemini_config', JSON.stringify(newConfig));
+      localStorage.setItem('translatar_gemini_config', JSON.stringify(sanitizedConfig));
     } catch {
       // ignore
     }
@@ -500,22 +531,25 @@ export default function App() {
   const pendingVisitorKeyActionRef = useRef<(() => void) | null>(null);
 
   const handleActivateVisitorKey = (cleanedKey: string, label?: string) => {
+    const normalizedKey = normalizeSavedApiKey(cleanedKey);
+    if (!normalizedKey) return;
+
     const existingKeys = latestGeminiConfigRef.current.customKeys || [];
-    const duplicate = existingKeys.find((k) => k.key.trim() === cleanedKey.trim());
-    const targetId = duplicate ? duplicate.id : `key-${Date.now()}`;
-    const updatedKeys = duplicate
-      ? existingKeys.map((k) =>
-          k.id === duplicate.id && label?.trim() ? { ...k, name: label.trim() } : k
-        )
-      : [
-          ...existingKeys,
-          {
-            id: targetId,
-            name: label || `مفتاحي الشخصي ${existingKeys.length + 1}`,
-            key: cleanedKey,
-            createdAt: Date.now(),
-          },
-        ];
+    const duplicate = existingKeys.find((k) => normalizeSavedApiKey(k.key) === normalizedKey);
+    if (duplicate) {
+      return;
+    }
+
+    const targetId = `key-${Date.now()}`;
+    const updatedKeys = [
+      ...existingKeys,
+      {
+        id: targetId,
+        name: label || `مفتاحي الشخصي ${existingKeys.length + 1}`,
+        key: normalizedKey,
+        createdAt: Date.now(),
+      },
+    ];
 
     const nextConfig: GeminiSettingsConfig = {
       ...latestGeminiConfigRef.current,
@@ -524,7 +558,7 @@ export default function App() {
       customKeys: updatedKeys,
     };
 
-    latestActiveCustomApiKeyRef.current = cleanedKey;
+    latestActiveCustomApiKeyRef.current = normalizedKey;
     latestGeminiConfigRef.current = nextConfig;
     handleUpdateGeminiConfig(nextConfig);
     setQuotaNotice(null);

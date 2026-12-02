@@ -313,7 +313,7 @@ export const BlogInteractiveMockups: React.FC<BlogInteractiveMockupsProps> = ({ 
               )}
               {simApiStage === 'paste' && (
                 <p className="text-[#1E4C54] dark:text-[#D5F2F6]">
-                  تفتح نافذة الزائر رابطاً مباشراً إلى Google AI Studio؛ تنشئ مفتاحاً مجانياً يبدأ بـ AIza وتلصقه في الحقل، فيُحفظ محلياً داخل متصفحك فقط.
+                  تفتح نافذة الزائر رابطاً مباشراً إلى Google AI Studio؛ تنشئ مفتاحاً مجانياً (يبدأ بـ AQ. أو AIza) وتلصقه في الحقل، فيُحفظ محلياً داخل متصفحك فقط.
                 </p>
               )}
               {simApiStage === 'ready' && (

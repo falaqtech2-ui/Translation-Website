@@ -18,6 +18,7 @@ import {
 import { GLOBAL_STANDARD_STYLE_PRESET } from '../utils/subtitleStandards';
 import {
   checkApiStatusClient,
+  cleanApiKey,
   isStandaloneBloggerMode,
   validateGeminiKeyClient,
 } from '../utils/clientGeminiEngine';
@@ -230,10 +231,35 @@ export const SubtitleCustomizer: React.FC<SubtitleCustomizerProps> = ({
   // Active key item
   const activeCustomKey = geminiConfig.customKeys.find(k => k.id === geminiConfig.activeKeyId);
 
+  const normalizeKeyValue = (raw: string): string => cleanApiKey(raw).replace(/['"`\s]/g, '');
+
+  const findDuplicateCustomKey = (raw: string): ApiKeyItem | undefined => {
+    const cleaned = normalizeKeyValue(raw);
+    if (!cleaned) return undefined;
+    return (geminiConfig.customKeys || []).find((k) => normalizeKeyValue(k.key) === cleaned);
+  };
+
+  const cleanedNewKeyValue = normalizeKeyValue(newKeyValue);
+  const duplicateNewKey = findDuplicateCustomKey(newKeyValue);
+  const duplicateNewKeyMessage = duplicateNewKey
+    ? `هذا المفتاح تم تخزينه مسبقاً${duplicateNewKey.name ? ` (${duplicateNewKey.name})` : ''}، ولا يمكن تكرار تخزينه.`
+    : null;
+
   // Test and validate a specific API key
   const handleValidateNewKey = async () => {
-    if (!newKeyValue.trim()) {
+    const cleaned = normalizeKeyValue(newKeyValue);
+    if (!cleaned) {
       setKeyValidationStatus({ testing: false, success: false, message: 'يرجى كتابة أو لصق المفتاح أولاً' });
+      return;
+    }
+
+    const existingDuplicate = findDuplicateCustomKey(cleaned);
+    if (existingDuplicate) {
+      setKeyValidationStatus({
+        testing: false,
+        success: false,
+        message: `هذا المفتاح تم تخزينه مسبقاً${existingDuplicate.name ? ` (${existingDuplicate.name})` : ''}، ولا يمكن تكرار تخزينه.`,
+      });
       return;
     }
 
@@ -318,14 +344,25 @@ export const SubtitleCustomizer: React.FC<SubtitleCustomizerProps> = ({
 
   // Save new key and activate it
   const handleSaveNewKey = () => {
-    if (!newKeyValue.trim()) return;
+    const cleaned = normalizeKeyValue(newKeyValue);
+    if (!cleaned) return;
+
+    const existingDuplicate = findDuplicateCustomKey(cleaned);
+    if (existingDuplicate) {
+      setKeyValidationStatus({
+        testing: false,
+        success: false,
+        message: `هذا المفتاح تم تخزينه مسبقاً${existingDuplicate.name ? ` (${existingDuplicate.name})` : ''}، ولا يمكن تكرار تخزينه.`,
+      });
+      return;
+    }
 
     const newId = `key_${Date.now()}`;
     const newName = newKeyName.trim() || `مفتاحي الشخصي #${geminiConfig.customKeys.length + 1}`;
     const newKeyItem: ApiKeyItem = {
       id: newId,
       name: newName,
-      key: newKeyValue.trim(),
+      key: cleaned,
       createdAt: Date.now(),
     };
 
@@ -704,7 +741,10 @@ export const SubtitleCustomizer: React.FC<SubtitleCustomizerProps> = ({
                             type={showKeySecret ? 'text' : 'password'}
                             placeholder="الصق مفتاح Gemini API هنا..."
                             value={newKeyValue}
-                            onChange={(e) => setNewKeyValue(e.target.value)}
+                            onChange={(e) => {
+                              setNewKeyValue(e.target.value);
+                              if (keyValidationStatus.message) setKeyValidationStatus({ testing: false });
+                            }}
                             className="w-full bg-[#FFFFFF] dark:bg-[#05181C] border border-[#8EC1C9] dark:border-[#1E5B66] rounded-xl px-3 py-2 text-xs text-[#062B31] dark:text-[#F0FAFB] font-mono focus:border-[#C96E00] focus:outline-none pl-9"
                           />
                           <button
@@ -715,12 +755,27 @@ export const SubtitleCustomizer: React.FC<SubtitleCustomizerProps> = ({
                             {showKeySecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
                         </div>
+                        {(duplicateNewKeyMessage || keyValidationStatus.message) && (
+                          <div
+                            role="alert"
+                            className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 font-bold ${
+                              !duplicateNewKeyMessage && keyValidationStatus.success
+                                ? 'bg-[#D7F5E0] dark:bg-[#0A3519] border-[#0C822E] text-[#074D1B] dark:text-[#A9F2BF]'
+                                : 'bg-[#FCE2EE] dark:bg-[#3A0C22] border-[#C4005B] text-[#80003B] dark:text-[#FF9AC8]'
+                            }`}
+                          >
+                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                            <span className="leading-relaxed">
+                              {duplicateNewKeyMessage || keyValidationStatus.message}
+                            </span>
+                          </div>
+                        )}
                         <div className="flex items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
                             onClick={handleSaveNewKey}
-                            disabled={!newKeyValue.trim()}
-                            className="btn-fx btn-orange px-3.5 py-1.5 rounded-xl disabled:opacity-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            disabled={!cleanedNewKeyValue || Boolean(duplicateNewKey)}
+                            className="btn-fx btn-orange px-3.5 py-1.5 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>حفظ وتفعيل</span>
