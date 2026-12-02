@@ -531,7 +531,7 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
                     اضغط زر <strong dir="ltr" className="font-mono text-[#0C822E] dark:text-[#56D364]">Create API key</strong> ثم اختر أي مشروع واضغط <strong dir="ltr" className="font-mono">Create API key in new project</strong>.
                   </li>
                   <li>
-                    انسخ الرمز الناتج (يبدأ غالباً بـ <code dir="ltr" className="px-1.5 py-0.5 rounded bg-[#DFF1F4] dark:bg-[#0E3138] font-mono font-bold">AIzaSy...</code>)، ثم عُد إلى هذه النافذة واضغط <strong className="text-[#0C822E] dark:text-[#56D364]">«لصق من الحافظة»</strong> بالأسفل.
+                    انسخ مفتاح API الناتج بالكامل، ثم عُد إلى هذه النافذة واضغط <strong className="text-[#0C822E] dark:text-[#56D364]">«لصق من الحافظة»</strong> بالأسفل (يدعم جميع صيغ مفاتيح Gemini القديمة والجديدة).
                   </li>
                 </ol>
               </div>
@@ -579,7 +579,7 @@ export const VisitorApiKeyModal: React.FC<VisitorApiKeyModalProps> = ({
                     setApiKeyInput(e.target.value);
                     if (validation.message) setValidation({ testing: false });
                   }}
-                  placeholder="AIzaSy..."
+                  placeholder="الصق مفتاح Gemini API هنا..."
                   className="w-full pl-16 pr-3.5 py-2.5 rounded-xl bg-white dark:bg-[#051B20] border border-[#8EC1C9] dark:border-[#1E5B66] text-xs sm:text-sm font-mono text-[#062B31] dark:text-white focus:outline-none focus:ring-2 focus:ring-[#009CE6]/50"
                 />
                 <div className="absolute left-2 top-1/2 -translate-y-1/2 flex items-center gap-1">

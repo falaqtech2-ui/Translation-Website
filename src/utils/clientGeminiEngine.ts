@@ -407,32 +407,11 @@ export async function validateGeminiKeyClient(rawKey: string): Promise<ClientKey
   }
 
   const keyToTest = cleanApiKey(rawKey);
-  if (keyToTest.startsWith('sk-')) {
+  if (!keyToTest || keyToTest.length < 6) {
     return {
       success: false,
       cleanedKey: keyToTest,
-      message: 'هذا المفتاح يخص OpenAI أو DeepSeek وليس Google Gemini. مفتاح Gemini المجاني يبدأ بـ AIzaSy... ويمكنك إنشاؤه مجاناً من Google AI Studio.',
-    };
-  }
-  if (keyToTest.startsWith('gsk_')) {
-    return {
-      success: false,
-      cleanedKey: keyToTest,
-      message: 'هذا المفتاح يخص Groq وليس Google Gemini. يرجى إنشاء مفتاح Gemini مجاني من Google AI Studio (يبدأ بـ AIzaSy...).',
-    };
-  }
-  if (keyToTest.length < 25) {
-    return {
-      success: false,
-      cleanedKey: keyToTest,
-      message: 'رمز المفتاح قصير جداً أو مبتور. تأكد من نسخ المفتاح كاملاً من Google AI Studio (عادة 39 حرفاً ويبدأ بـ AIzaSy...).',
-    };
-  }
-  if (!keyToTest.startsWith('AIza')) {
-    return {
-      success: false,
-      cleanedKey: keyToTest,
-      message: 'صيغة هذا الرمز لا تبدو لمفتاح Google Gemini. مفتاح Google AI Studio الصحيح يبدأ دائماً بـ AIzaSy...',
+      message: 'يرجى نسخ ولصق مفتاح Google Gemini API كاملاً من Google AI Studio.',
     };
   }
 

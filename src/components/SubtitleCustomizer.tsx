@@ -702,7 +702,7 @@ export const SubtitleCustomizer: React.FC<SubtitleCustomizerProps> = ({
                         <div className="relative">
                           <input
                             type={showKeySecret ? 'text' : 'password'}
-                            placeholder="AIzaSy..."
+                            placeholder="الصق مفتاح Gemini API هنا..."
                             value={newKeyValue}
                             onChange={(e) => setNewKeyValue(e.target.value)}
                             className="w-full bg-[#FFFFFF] dark:bg-[#05181C] border border-[#8EC1C9] dark:border-[#1E5B66] rounded-xl px-3 py-2 text-xs text-[#062B31] dark:text-[#F0FAFB] font-mono focus:border-[#C96E00] focus:outline-none pl-9"
